@@ -31,6 +31,7 @@ jobs:
           set -o pipefail
           x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
           sudo xcode-select -switch "$x"
+          cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig 2>/dev/null || true
           s=$(date +%s)
           xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -3
           echo "ICE_XCODEBUILD_S $(( $(date +%s) - s ))"
