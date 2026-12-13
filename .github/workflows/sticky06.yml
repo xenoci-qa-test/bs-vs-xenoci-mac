@@ -1,0 +1,48 @@
+name: sticky06
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run label
+        required: true
+run-name: sticky06 ${{ inputs.tag }}
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: xenoci-macos-latest
+    timeout-minutes: 20
+    env:
+      SMALL_REPO: nalexn/clean-architecture-swiftui
+      SMALL_REF: 9eca97b8cfff96a14084b564b1fefd949c93d232
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SMALL_REPO }}
+          ref: ${{ env.SMALL_REF }}
+          path: app
+      - name: sticky before
+        run: |
+          d="$HOME/Library/Developer/Xcode/DerivedData"
+          ls -la "$d" | head -5 || true
+          readlink "$d" || echo "not_linked"
+          m="$d/xenoci-sticky-probe.txt"
+          if [ -f "$m" ]; then echo "STICKY_PROBE_PREV $(cat "$m" | tr '\n' ' ')"; else echo "STICKY_PROBE_PREV none"; fi
+          du -sh "$d" 2>/dev/null || true
+          echo "runner=${RUNNER_NAME}"
+      - name: build
+        working-directory: app
+        run: |
+          set -o pipefail
+          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          sudo xcode-select -switch "$x"
+          s=$(date +%s)
+          xcodebuild build -project CountriesSwiftUI.xcodeproj -scheme CountriesSwiftUI -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -5
+          echo "STICKY_PROBE_BUILD_S $(( $(date +%s) - s ))"
+      - name: sticky after
+        run: |
+          d="$HOME/Library/Developer/Xcode/DerivedData"
+          m="$d/xenoci-sticky-probe.txt"
+          echo "${{ inputs.tag }} run=${{ github.run_id }} job=${{ github.job }} runner=${RUNNER_NAME} at=$(date -u +%FT%TZ)" >> "$m"
+          echo "STICKY_PROBE_NOW $(cat "$m" | tr '\n' ' ')"
+          du -sh "$d" 2>/dev/null || true
