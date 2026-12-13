@@ -1,0 +1,87 @@
+name: speed
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run label (r1, r2, r3)
+        required: true
+      runners:
+        description: JSON list of runs-on labels
+        required: true
+        default: '["blacksmith-6vcpu-macos-27","xenoci-macos"]'
+      apps:
+        description: JSON list of apps (small, wiki)
+        required: true
+        default: '["small","wiki"]'
+run-name: speed ${{ inputs.tag }} ${{ inputs.runners }} ${{ inputs.apps }}
+permissions:
+  contents: read
+jobs:
+  build-test:
+    name: ${{ matrix.app }} on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.app == 'wiki' && 30 || 12 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+        app: ${{ fromJSON(inputs.apps) }}
+    env:
+      SMALL_REPO: nalexn/clean-architecture-swiftui
+      SMALL_REF: 9eca97b8cfff96a14084b564b1fefd949c93d232
+      WIKI_REPO: Xeno-CI/proof-wikipedia-ios
+      WIKI_REF: b64bc6201c60bef3b4687aaae47d3f77185a5be1
+    steps:
+      - name: checkout small
+        if: matrix.app == 'small'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.SMALL_REPO }}
+          ref: ${{ env.SMALL_REF }}
+          path: app
+      - name: checkout wiki
+        if: matrix.app == 'wiki'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.WIKI_REPO }}
+          ref: ${{ env.WIKI_REF }}
+          path: app
+      - name: spec
+        run: |
+          sw_vers
+          uname -m
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.physicalcpu hw.memsize
+          df -h / | tail -1
+          ls -d /Applications/Xcode*.app
+          echo "runner=${RUNNER_NAME} label=${{ matrix.runner }}"
+      - name: select xcode and simulator
+        run: |
+          x=/Applications/Xcode_27.1.app
+          [ -d "$x" ] || x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          sudo xcode-select -switch "$x"
+          xcodebuild -version
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key|test("iOS-27")) | .value[] | select(.name|test("^iPhone 1[6-9]( Pro)?$"))] | .[0].udid')
+          [ -n "$udid" ] && [ "$udid" != null ] || { xcrun simctl list devices available; exit 1; }
+          xcrun simctl list devices available | grep "$udid"
+          echo "DEST=platform=iOS Simulator,id=$udid" >> "$GITHUB_ENV"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+      - name: build
+        working-directory: app
+        run: |
+          set -o pipefail
+          if [ "${{ matrix.app }}" = small ]; then
+            xcodebuild build-for-testing -project CountriesSwiftUI.xcodeproj -scheme CountriesSwiftUI -destination "$DEST" -derivedDataPath "$HOME/dd-speed" CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -25
+          else
+            xcodebuild build-for-testing -project Wikipedia.xcodeproj -scheme Wikipedia -onlyUsePackageVersionsFromResolvedFile -destination "$DEST" -derivedDataPath "$HOME/dd-speed" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile GCC_OPTIMIZATION_LEVEL=0 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO | tail -25
+          fi
+      - name: test
+        working-directory: app
+        run: |
+          set -o pipefail
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          if [ "${{ matrix.app }}" = small ]; then
+            xcodebuild test-without-building -project CountriesSwiftUI.xcodeproj -scheme CountriesSwiftUI -destination "$DEST" -derivedDataPath "$HOME/dd-speed" | tail -25
+          else
+            xcodebuild test-without-building -project Wikipedia.xcodeproj -scheme Wikipedia -onlyUsePackageVersionsFromResolvedFile -destination "$DEST" -derivedDataPath "$HOME/dd-speed" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile GCC_OPTIMIZATION_LEVEL=0 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO | tail -25
+          fi
