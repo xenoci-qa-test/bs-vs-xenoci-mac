@@ -1,0 +1,37 @@
+name: ice
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: run label
+        required: true
+run-name: ice ${{ inputs.tag }}
+permissions:
+  contents: read
+jobs:
+  ice:
+    runs-on: xenoci-macos
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Dimillian/IceCubesApp
+          ref: 98098b9
+          path: app
+          fetch-depth: 0
+      - name: host
+        run: |
+          echo "ICE_HOST runner=${RUNNER_NAME} cpu=$(sysctl -n machdep.cpu.brand_string) ncpu=$(sysctl -n hw.ncpu)"
+          d="$HOME/Library/Developer/Xcode/DerivedData"
+          echo "ICE_LINK $(readlink "$d" || echo not_linked)"
+          echo "ICE_DD_BEFORE $(du -sk "$d/" 2>/dev/null | cut -f1)"
+      - name: build
+        working-directory: app
+        run: |
+          set -o pipefail
+          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          sudo xcode-select -switch "$x"
+          s=$(date +%s)
+          xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -3
+          echo "ICE_XCODEBUILD_S $(( $(date +%s) - s ))"
+          echo "ICE_DD_AFTER $(du -sk "$HOME/Library/Developer/Xcode/DerivedData/" 2>/dev/null | cut -f1)"
