@@ -16,9 +16,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Dimillian/IceCubesApp
-          ref: 98098b9
+          ref: 98098b9c4b5928f89f338203193c2bf40ab7f38c
           path: app
-          fetch-depth: 0
+          fetch-depth: 1
       - name: host
         run: |
           echo "ICE_HOST runner=${RUNNER_NAME} cpu=$(sysctl -n machdep.cpu.brand_string) ncpu=$(sysctl -n hw.ncpu)"
