@@ -1,0 +1,14 @@
+pods/BenchPods/Greeting.swift
+  h_3d9aaf5c10acb3 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4259b0899cd8e6252a6441a81bdaf9c3856967b2",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
