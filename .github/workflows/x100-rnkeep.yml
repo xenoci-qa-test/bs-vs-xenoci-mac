@@ -1,0 +1,60 @@
+name: x100-rnkeep
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xenobox-macos-latest]
+    defaults:
+      run:
+        working-directory: rn
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ github.workspace }}/rn/package-lock.json
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            rn/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: rn-${{ runner.os }}-${{ hashFiles('rn/package-lock.json', 'rn/ios/Podfile') }}
+          restore-keys: rn-${{ runner.os }}-
+      - name: deps
+        run: |
+          npm ci --no-audit --no-fund
+          cd ios && pod install | tail -5
+      - name: test
+        run: |
+          npm test -- --ci
+      - name: move
+        run: |
+          V=~/.xenoci-disk
+          if [ -L "$V" ]; then
+            at=$(readlink "$V"); part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $at (.*#\1#p")
+            cd /; sudo diskutil unmount "$part"; rm "$V"; mkdir "$V"; sudo mount -t hfs "$part" "$V"; echo "X100K moved"
+          fi
+          D=~/.xenoci-disk/home/Library/Developer/Xcode/DerivedData/x100-ios-build
+          mkdir -p "$D"; ln -sfn "$D" "$GITHUB_WORKSPACE/rn/ios/build"
+          du -sh "$D" | sed 's/^/X100K had /'
+
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build -workspace ios/BenchRN.xcworkspace -scheme BenchRN -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO > /tmp/b.log 2>&1 || { tail -40 /tmp/b.log; exit 1; }
+          echo "X100K compile=$(grep -cE '^(CompileC|SwiftCompile|SwiftEmitModule) ' /tmp/b.log) scripts=$(grep -c '^PhaseScriptExecution' /tmp/b.log) links=$(grep -cE '^(Ld|Libtool) ' /tmp/b.log)"
+          du -sh ~/.xenoci-disk/home/Library/Developer/Xcode/DerivedData/x100-ios-build | sed 's/^/X100K now /'
