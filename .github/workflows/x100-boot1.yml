@@ -15,5 +15,9 @@ jobs:
           echo "X100B window $from $to"
           sudo log show --start "$from" --end "$to" --info --debug --style compact --predicate 'process IN {"sudo","umount","mount","mount_hfs","diskarbitrationd","fsck_hfs","diskutil","diskmanagementd","node"} OR (process == "kernel" AND eventMessage CONTAINS[c] "hfs") OR (process BEGINSWITH "mds" AND eventMessage CONTAINS "xenoci")' 2>/dev/null > /tmp/w
           wc -l /tmp/w | sed 's/^/X100B n /'
-          grep -E "COMMAND|umount|unmount|disk2s2|disk1s2|xenoci|hfs:|busy|dissent" /tmp/w | cut -c12-300 | grep -vE "sandbox.reporting|AMFI" | head -150 | sed 's/^/X100B w /'
+          awk '/hfs: mounted/ {on=1} on' /tmp/w | awk '{split($4,a,"[:\\[]"); k=a[1]"["a[2]; if (!(k in s)) {s[k]=1; print $2, $3, k}}' | head -60 | sed 's/^/X100B p /'
+          awk '/hfs: mounted/ {on=1} on' /tmp/w | grep -E " (sudo|umount|mount|mount_hfs)\\[" | cut -c12-260 | head -60 | sed 's/^/X100B s /'
+          sudo log show --start "$from" --end "$to" --info --debug --style compact --predicate 'eventMessage CONTAINS "umount" OR processImagePath ENDSWITH "/umount" OR senderImagePath ENDSWITH "/umount"' 2>/dev/null | cut -c12-260 | head -30 | sed 's/^/X100B u /'
+          python3 -c 'import json,os;s=json.load(open(os.path.expanduser("~/.xenoci-repo-disk/state.json")));print("X100B st",s["disk"],s.get("linked"),s.get("kept"))'
+          ls -la ~/.xenoci-repo-disk ~/.xenoci/*.log /tmp/*.log 2>/dev/null | head -30 | sed 's/^/X100B f /'
           exit 1
