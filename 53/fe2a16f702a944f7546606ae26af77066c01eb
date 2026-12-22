@@ -1,0 +1,14 @@
+.github/workflows/x100-hackers.yml
+  h_3d9aaf5c10acb3 1-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "53fe2a16f702a944f7546606ae26af77066c01eb",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
