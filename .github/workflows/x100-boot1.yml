@@ -9,12 +9,11 @@ jobs:
     steps:
       - run: |
           ls -ld ~/.xenoci-disk | sed 's/^/X100B /'
-          ls -la ~/.xenoci* /tmp/xenoci* 2>/dev/null | grep -iE "mjs|repo|state|^/" | head -40 | sed 's/^/X100B ls /'
-          for f in $(sudo find / -xdev -name '*.mjs' -newermt '2026-12-22 00:00' -size +20k 2>/dev/null | head -10) $(sudo find /private/tmp /Users/admin -maxdepth 4 -name '*repo-disk*' 2>/dev/null | head -10); do echo "X100B file $f $(sudo shasum -a 256 "$f" 2>/dev/null | cut -c1-16) umount=$(sudo grep -c '"umount",' "$f" 2>/dev/null) move=$(sudo grep -cE '"umount",[A-Za-z]+\]\)\.then\(\(\)=>!0,\(\)=>!1\)\)\{if' "$f" 2>/dev/null)"; done
-          sudo log show --last 3m --info --debug --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "xenocisticky"' 2>/dev/null | tail -5 | tee /tmp/k | sed 's/^/X100B k /'
-          at=$(grep -m1 'mounted xenocisticky' /tmp/k | cut -c1-19)
+          sudo log show --last 3m --info --debug --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "mounted xenocisticky on device"' 2>/dev/null | grep "hfs: mounted" | tee /tmp/k | sed 's/^/X100B k /'
+          at=$(grep -m1 'hfs: mounted' /tmp/k | cut -c1-19)
           from=$(date -j -v-2S -f '%Y-%m-%d %H:%M:%S' "$at" '+%Y-%m-%d %H:%M:%S'); to=$(date -j -v+4S -f '%Y-%m-%d %H:%M:%S' "$at" '+%Y-%m-%d %H:%M:%S')
           echo "X100B window $from $to"
           sudo log show --start "$from" --end "$to" --info --debug --style compact --predicate 'process IN {"sudo","umount","mount","mount_hfs","diskarbitrationd","fsck_hfs","diskutil","diskmanagementd","node"} OR (process == "kernel" AND eventMessage CONTAINS[c] "hfs") OR (process BEGINSWITH "mds" AND eventMessage CONTAINS "xenoci")' 2>/dev/null > /tmp/w
           wc -l /tmp/w | sed 's/^/X100B n /'
-          grep -E "COMMAND|umount|unmount|disk2s2|disk1s2|xenoci|hfs:|busy|dissent" /tmp/w | cut -c12-300 | head -120 | sed 's/^/X100B w /'
+          grep -E "COMMAND|umount|unmount|disk2s2|disk1s2|xenoci|hfs:|busy|dissent" /tmp/w | cut -c12-300 | grep -vE "sandbox.reporting|AMFI" | head -150 | sed 's/^/X100B w /'
+          exit 1
