@@ -13,9 +13,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          env | grep -iE '^(https?|all|no)_proxy=' | sed -E 's#//[^@/]*@#//***@#'
-          (while :; do echo "$(date +%H:%M:%S) proxy=$(netstat -an -p tcp | grep -E '\.3128 ' | awk '{print $6}' | sort | uniq -c | tr '\n' ' ')"; sleep 1; done) > /tmp/conns &
+          python3 - <<'PY'
+          import socket
+          print('X100C addr', socket.gethostbyname('egress.xeno.internal'))
+          PY
+          netstat -an -p tcp | head -8 | sed 's/^/X100C raw /'
+          (while :; do sudo lsof -nP -iTCP 2>/dev/null | awk -v t="$(date +%H:%M:%S)" '/3128/ && /->/ {n++; c[$1" "$NF]++} END {printf "%s total=%d", t, n; for (k in c) printf " %s=%d", k, c[k]; print ""}'; sleep 0.3; done) > /tmp/conns &
           S=$!
-          for i in 1 2 3; do rm -rf ~/.cocoapods/repos/trunk ~/Library/Caches/CocoaPods; pod install > /tmp/pod$i.log 2>&1 && r=ok || r=fail; echo "X100C pod$i $r $(date +%H:%M:%S) $(grep -m1 -E 'reset|fatal' /tmp/pod$i.log)"; rm -rf Pods; done
+          for i in 1 2 3 4; do rm -rf ~/.cocoapods/repos/trunk ~/Library/Caches/CocoaPods; pod install > /tmp/pod$i.log 2>&1 && r=ok || r=fail; echo "X100C pod$i $r $(date +%H:%M:%S) $(grep -m1 -E 'reset|fatal' /tmp/pod$i.log)"; rm -rf Pods; done
+          python3 - <<'PY'
+          import os, socket, time, urllib.parse
+          u = urllib.parse.urlparse(os.environ['https_proxy'])
+          held = []
+          for n in range(1, 200):
+              s = socket.create_connection((u.hostname, u.port), timeout=10)
+              import base64
+              auth = base64.b64encode(f'{u.username}:{urllib.parse.unquote(u.password)}'.encode()).decode()
+              try:
+                  s.sendall(f'CONNECT github.com:443 HTTP/1.1\r\nHost: github.com:443\r\nProxy-Authorization: Basic {auth}\r\n\r\n'.encode())
+                  a = s.recv(100)
+              except OSError as e:
+                  a = repr(e).encode()
+              if not a.startswith(b'HTTP/1.1 200'):
+                  print('X100C first refused connection', n, a[:60]); break
+              held.append(s)
+          else:
+              print('X100C no refusal up to', len(held))
+          PY
           kill $S
-          sort -t= -k2 /tmp/conns >/dev/null; sed 's/^/X100C /' /tmp/conns
+          sed 's/^/X100C /' /tmp/conns
