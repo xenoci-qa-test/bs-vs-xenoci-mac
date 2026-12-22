@@ -1,0 +1,14 @@
+.github/workflows/x100-same.yml
+  h_3d9aaf5c10acb3 1-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c1f0ec54ef14c667fbe41539b942719c26c87ae",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
