@@ -1,0 +1,23 @@
+name: x100-where3
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  where:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          echo "X100W stat $(ls -ld ~/.xenoci-disk)"
+          mount | grep -E '^/dev/disk[2-9]' | sed 's/^/X100W mount /'
+          echo "X100W dd $(cd ~/Library/Developer/Xcode/DerivedData && pwd -P)"
+          ls -ld ~/Library/Developer/Xcode/DerivedData | sed 's/^/X100W ddlink /'
+          ls -A ~/Library/Developer/Xcode/DerivedData | head -5 | sed 's/^/X100W dditem /'
+          for d in Library/Caches/org.swift.swiftpm Library/Caches/CocoaPods .cocoapods/repos .gradle/caches .gradle/wrapper .gem/ruby; do echo "X100W $d $(ls -ld ~/$d | cut -d' ' -f1,9-)"; done
+          if [ -L ~/.xenoci-disk ]; then
+            at=$(readlink ~/.xenoci-disk); part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $at (.*#\1#p")
+            sudo lsof +f -- "$at" 2>/dev/null | head -8 | sed 's/^/X100W holds /'
+            cd /; sudo umount "$at" 2>&1 | sed 's/^/X100W umount /'; echo "X100W umount rc=${PIPESTATUS[0]}"
+            mount | grep "$part" | sed 's/^/X100W left /' || true
+          fi
+          echo "X100W env $(printf '%s' "$PATH" | tr ':' '\n' | grep xenoci | head -3 | tr '\n' ' ')"
