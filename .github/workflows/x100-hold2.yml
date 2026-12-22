@@ -1,0 +1,54 @@
+name: x100-hold2
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          cat > /tmp/h.py <<'PY'
+          import os, subprocess, time
+          def sh(*a):
+              t = time.time(); r = subprocess.run(a, capture_output=True, text=True)
+              return r.returncode, (r.stdout + r.stderr).strip(), time.time() - t
+          def table(part): return next((l for l in sh('mount')[1].split('\n') if l.startswith(part + ' ')), None)
+          def line(name, r): return f"{name}={r[2]:.2f}s/rc{r[0]}"
+          home = os.path.expanduser('~/.xenoci-disk')
+          part = next(l.split()[0] for l in sh('mount')[1].split('\n') if 'xenocisticky' in l or ' on ' + home + ' ' in l)
+          os.chdir('/')
+          dev = part[:-2]; raw = dev.replace('/dev/', '/dev/r'); at = os.path.expanduser('~/x100hold'); os.makedirs(at, exist_ok=True)
+          def fstab(on):
+              sh('sudo', 'sh', '-c', "echo 'LABEL=xenocisticky none hfs rw,noauto' > /etc/fstab" if on else 'rm -f /etc/fstab')
+          def reread():
+              sh('sudo', 'dd', f'if={raw}', 'of=/tmp/gpt.bin', 'bs=17408', 'count=1', 'status=none'); sh('sudo', 'dd', 'if=/tmp/gpt.bin', f'of={raw}', 'bs=17408', 'count=1', 'conv=notrunc', 'status=none')
+          print('X100H fstab before', os.path.exists('/etc/fstab'), flush=True)
+          for rep in range(3):
+              for make in ('ready', 'erase'):
+                  for way in ('auto', 'noauto'):
+                      fstab(way == 'noauto'); sh('sudo', 'diskutil', 'unmountDisk', 'force', dev)
+                      if make == 'ready': sh('sudo', 'newfs_hfs', '-J', '-v', 'xenocisticky', part.replace('/dev/', '/dev/r'))
+                      else: sh('sudo', 'dd', 'if=/dev/zero', f'of={raw}', 'bs=1m', 'count=4', 'status=none'); 
+                      time.sleep(1); out = []; t0 = time.time(); reread(); out.append(f'reread={time.time() - t0:.2f}s')
+                      l = sh('diskutil', 'list', dev); out.append(line('list', l)); hfs = 'Apple_HFS' in l[1]
+                      if not hfs: out.append(line('erase', sh('sudo', 'diskutil', 'eraseDisk', 'JHFS+', 'xenocisticky', 'GPT', dev)))
+                      if way == 'auto':
+                          w = time.time()
+                          while time.time() - w < 3 and not table(part): time.sleep(0.1)
+                          out.append(f'wait={time.time() - w:.2f}s')
+                      here = table(part)
+                      if here:
+                          a = here.split(' on ')[1].split(' (')[0]; u = sh('sudo', 'umount', a); out.append(line('umount', u))
+                          if u[0]: out.append(line('diskutil', sh('sudo', 'diskutil', 'unmount', part)))
+                      m = sh('sudo', 'mount', '-t', 'hfs', '-o', 'nobrowse', part, at); out.append(line('mount', m))
+                      total = time.time() - t0
+                      sh('sudo', 'chown', '501:20', at); q = sh('sudo', 'mdutil', '-i', 'off', at); out.append(line('mdutil', q))
+                      for i in range(300):
+                          os.makedirs(f'{at}/home/d{i}', exist_ok=True)
+                          with open(f'{at}/home/d{i}/f.h', 'w') as h: h.write('int x;\n' * 2000)
+                      time.sleep(6); sh('sync'); e = sh('sudo', 'umount', at)
+                      print('X100H', rep, make, way, f'total={total:.2f}s', 'automounted' if here else 'not-automounted', ' '.join(out), line('END', e), e[1][:80], flush=True)
+          fstab(False)
+          PY
+          python3 /tmp/h.py
