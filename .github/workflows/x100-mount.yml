@@ -35,8 +35,12 @@ jobs:
           cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig || true
           if [ -f "$K" ]; then python3 "$GITHUB_WORKSPACE/tools/tree-times.py" restore "$S" "$K"; else python3 "$GITHUB_WORKSPACE/tools/tree-times.py" save "$S" "$K"; fi
           [ "$EDIT" = 0 ] || printf '\nlet xenoBenchSame%s = %s\n' "$EDIT" "$EDIT" >> IceCubesApp/App/Main/IceCubesApp.swift
+          W=$(printf '%s' "$PATH" | tr ':' '\n' | grep xenoci-bin- | head -1)
+          if [ -n "$W" ]; then ln -sfn "$W" /tmp/x100-wrap; PATH=$(printf '%s' "$PATH" | sed "s#$W#/tmp/x100-wrap#g"); fi
+          echo "X100P mount path was=$W now=$PATH"
           s=$(date +%s)
           python3 "$GITHUB_WORKSPACE/tools/build-gaps.py" /tmp/b.log xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO || { tail -30 /tmp/b.log; exit 1; }
           echo "X100P mount edit=$EDIT seconds=$(( $(date +%s) - s )) compile_lines=$(grep -cE '^(SwiftCompile|CompileC|SwiftDriver Compilation) ' /tmp/b.log)"
+          echo "X100P mount links $(grep -c '^Ld ' /tmp/b.log)"
           python3 "$GITHUB_WORKSPACE/tools/plan-diff.py"
           echo "X100P mount ids $(stat -f 'dev=%d ino=%i' ~/.xenoci-disk ~/x100-src/IceCubesApp.xcodeproj /Applications/Xcode_27.2*.app/Contents/Info.plist | tr '\n' ' ')"

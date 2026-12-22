@@ -1,0 +1,24 @@
+name: x100-path
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  path:
+    name: x100-path
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1); sudo xcode-select -s "$x"
+          cd spm; cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig || true
+          mkdir -p /tmp/xenoci-bin-101 /tmp/xenoci-bin-202
+          one() {
+            s=$(date +%s)
+            xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO > /tmp/b.log 2>&1 || { tail -30 /tmp/b.log; exit 1; }
+            echo "X100PATH $1 seconds=$(( $(date +%s) - s )) links=$(grep -c '^Ld ' /tmp/b.log) compiles=$(grep -cE '^(SwiftCompile|CompileC|SwiftDriver Compilation) ' /tmp/b.log)"
+          }
+          P=$PATH
+          export PATH=/tmp/xenoci-bin-101:$P; one first; one same_path
+          export PATH=/tmp/xenoci-bin-202:$P; one other_folder; one other_folder_again
+          export PATH=/tmp/xenoci-bin-101:$P; one back
