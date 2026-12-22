@@ -26,7 +26,6 @@ jobs:
       - name: build
         env:
           EDIT: ${{ inputs.edit }}
-          EnableBuildDebugging: 'YES'
         run: |
           x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
           [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
@@ -39,5 +38,5 @@ jobs:
           s=$(date +%s)
           python3 "$GITHUB_WORKSPACE/tools/build-gaps.py" /tmp/b.log xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO || { tail -30 /tmp/b.log; exit 1; }
           echo "X100P mount edit=$EDIT seconds=$(( $(date +%s) - s )) compile_lines=$(grep -cE '^(SwiftCompile|CompileC|SwiftDriver Compilation) ' /tmp/b.log)"
-          python3 "$GITHUB_WORKSPACE/tools/why-ran.py"
+          python3 "$GITHUB_WORKSPACE/tools/plan-diff.py"
           echo "X100P mount ids $(stat -f 'dev=%d ino=%i' ~/.xenoci-disk ~/x100-src/IceCubesApp.xcodeproj /Applications/Xcode_27.2*.app/Contents/Info.plist | tr '\n' ' ')"
