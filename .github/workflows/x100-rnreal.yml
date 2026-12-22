@@ -1,0 +1,32 @@
+name: x100-rnreal
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 80
+    defaults:
+      run:
+        working-directory: rn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1); [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          deps() { npm ci --no-audit --no-fund >/dev/null 2>&1; (cd ios && pod install >/tmp/pod.log 2>&1) || { tail -20 /tmp/pod.log; exit 1; }; }
+          build() {
+            s=$(date +%s)
+            xcodebuild build -workspace ios/BenchRN.xcworkspace -scheme BenchRN -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO > /tmp/b.log 2>&1 || { tail -40 /tmp/b.log; exit 1; }
+            echo "X100T build $1 $(( $(date +%s) - s ))s compile=$(grep -cE '^(CompileC|SwiftCompile|SwiftEmitModule|ScanDependencies) ' /tmp/b.log) cc=$(grep -c '^CompileC ' /tmp/b.log) scripts=$(grep -c '^PhaseScriptExecution' /tmp/b.log) links=$(grep -cE '^(Ld|Libtool) ' /tmp/b.log)"
+          }
+          top=$(git rev-parse --show-toplevel); times() { node "$top/tools/dep-times.mjs" "$1" "$top"; }
+          took() { l=$1; shift; s=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000'); "$@"; echo "X100T $l $(( $(perl -MTime::HiRes=time -e 'printf "%d", time*1000') - s ))ms"; }
+          keep() { (cd ios/build && tar -cf - $(ls -d Build ModuleCache.noindex SDKStatCaches.noindex CompilationCache.noindex info.plist 2>/dev/null) | eval "$1" > "$2"); }
+          sysctl -n machdep.cpu.brand_string | sed 's/^/X100T cpu /'
+          deps; times apply; build first; times finish; ls ios/build | tr '\n' ' ' | sed 's/^/X100T has /'; echo; du -sm ios/build | sed 's/^/X100T mb /'
+          took tar_plain keep cat /tmp/dd.tar; took tar_lz4 keep 'gzip -1' /tmp/dd.tgz; which zstd lz4 | sed 's/^/X100T tool /'; tar --version | sed 's/^/X100T tar /'; ls -l /tmp/dd.tar /tmp/dd.tgz | sed 's/^/X100T size /'
+          rm -rf node_modules ios/build ios/Pods; deps; took untar tar -xkf /tmp/dd.tar -C ios/build; times apply; build again; times finish
+          keep cat /tmp/dd2.tar; rm -rf node_modules ios/build ios/Pods; deps; echo '// x' >> node_modules/react-native-svg/apple/RNSVGNode.mm; took untar tar -xkf /tmp/dd2.tar -C ios/build; times apply; build one_dependency_file
