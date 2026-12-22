@@ -1,0 +1,41 @@
+name: x100-floor
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  floor:
+    name: floor ${{ matrix.app }}
+    runs-on: macos-26
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: ice-cubes, project: IceCubesApp, a: 0624f2d0fa5c5f8d14479b8acc91db7425c002b3, b: 91d58dd49b0ce797febc7e4717bea66ae098f060 }
+          - { app: hackers, project: Hackers, a: 5abcc3ad3c1b7c11ab47e346140457454296aaa9, b: fe9e078e0866dac87f5909a69aa00a1f600fbb04 }
+          - { app: wikipedia, project: Wikipedia, a: 817d842ae3d243363d96454eedc66c89ce429e10, b: cbc3f94c9b405d538cf90e956992c743f78d8ff7 }
+    env:
+      OPTIONS: -scmProvider system -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO
+      APP: ${{ matrix.app }}
+      P: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: xenobox-dev/benchmark-${{ matrix.app }}
+          ref: ${{ matrix.a }}
+          fetch-depth: 0
+      - run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26.*.app | sort -V | tail -1)"; xcodebuild -version | head -1
+          settings() {
+            if [ "$APP" = ice-cubes ]; then printf 'DEVELOPMENT_TEAM =\nBUNDLE_ID_PREFIX = dev.xenobox.benchmark\n' > IceCubesApp.xcconfig; fi
+            if [ "$APP" = wikipedia ]; then sed -i '' 's/which swiftlint/false/' Wikipedia.xcodeproj/project.pbxproj; scripts/setup_bundle_id ci; fi
+          }
+          one() {
+            xcodebuild -resolvePackageDependencies -project $P.xcodeproj -scheme $P $OPTIONS > /tmp/r.log 2>&1 || { tail -30 /tmp/r.log; exit 1; }
+            s=$(date +%s)
+            xcodebuild build -project $P.xcodeproj -scheme $P $OPTIONS -destination 'generic/platform=iOS Simulator' -configuration Debug -disableAutomaticPackageResolution > /tmp/b.log 2>&1 || { grep error: /tmp/b.log | head; tail -30 /tmp/b.log; exit 1; }
+            echo "X100FLOOR $APP $1 seconds=$(( $(date +%s) - s )) swift=$(grep -cE '^Swift(Compile|EmitModule) ' /tmp/b.log || true) links=$(grep -c '^Ld ' /tmp/b.log || true)"
+          }
+          settings; one first
+          git reset -q --hard; git clean -qffdx; settings; one same_commit_as_a_new_job
+          git reset -q --hard; git clean -qffdx; git checkout -q ${{ matrix.b }}; settings; one next_commit
