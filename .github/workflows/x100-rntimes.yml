@@ -1,0 +1,47 @@
+name: x100-rntimes
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 80
+    defaults:
+      run:
+        working-directory: rn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cat > /tmp/times.py <<'PY'
+          import hashlib, json, os, sys
+          mode, roots = sys.argv[1], sys.argv[2:]
+          seen = {} if mode == 'save' else json.load(open('/tmp/times.json'))
+          back = same = new = 0
+          for root in roots:
+              for d, _, names in os.walk(root):
+                  for n in names:
+                      p = os.path.join(d, n)
+                      if os.path.islink(p): continue
+                      h = hashlib.sha256(open(p, 'rb').read()).hexdigest(); t = os.stat(p).st_mtime_ns
+                      if mode == 'save': seen[p] = [h, t]
+                      elif p in seen and seen[p][0] == h:
+                          if seen[p][1] == t: same += 1
+                          else: os.utime(p, ns=(os.stat(p).st_atime_ns, seen[p][1])); back += 1
+                      else: new += 1
+          if mode == 'save': json.dump(seen, open('/tmp/times.json', 'w'))
+          print('X100T times', mode, len(seen), 'back', back, 'same', same, 'new', new)
+          PY
+          deps() { npm ci --no-audit --no-fund >/dev/null 2>&1; (cd ios && pod install >/tmp/pod.log 2>&1) || { tail -20 /tmp/pod.log; exit 1; }; }
+          build() {
+            s=$(date +%s)
+            xcodebuild build -workspace ios/BenchRN.xcworkspace -scheme BenchRN -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO > /tmp/b.log 2>&1 || { tail -40 /tmp/b.log; exit 1; }
+            echo "X100T build $1 $(( $(date +%s) - s ))s compile=$(grep -cE '^(CompileC|SwiftCompile|SwiftEmitModule|ScanDependencies) ' /tmp/b.log) cc=$(grep -c '^CompileC ' /tmp/b.log) scripts=$(grep -c '^PhaseScriptExecution' /tmp/b.log) links=$(grep -cE '^(Ld|Libtool) ' /tmp/b.log)"
+          }
+          deps; python3 /tmp/times.py save node_modules ios/Pods ios/build; build first; build unchanged
+          rm -rf node_modules ios/build; deps; build reinstalled
+          python3 /tmp/times.py save node_modules ios/Pods ios/build; build settled
+          rm -rf node_modules ios/build; deps; s=$(date +%s); python3 /tmp/times.py restore node_modules ios/Pods ios/build; echo "X100T restore $(( $(date +%s) - s ))s"; build restored
+          rm -rf node_modules ios/build ios/Pods; deps; python3 /tmp/times.py restore node_modules ios/Pods ios/build; build restored_pods_too
