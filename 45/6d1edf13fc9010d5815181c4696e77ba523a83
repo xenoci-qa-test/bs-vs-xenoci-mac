@@ -1,0 +1,14 @@
+.github/workflows/x100-umount.yml
+  h_3d9aaf5c10acb3 16-35,38-39,41,44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "456d1edf13fc9010d5815181c4696e77ba523a83",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
