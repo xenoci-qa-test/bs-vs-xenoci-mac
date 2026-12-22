@@ -1,0 +1,16 @@
+rn/package-lock.json
+  h_3d9aaf5c10acb3 18,10514-10516
+rn/package.json
+  h_3d9aaf5c10acb3 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "772004be5fcc2ba27c4e69d920e9f9ee95a9cc77",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
