@@ -1,0 +1,11 @@
+name: x100-ctime
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/ctime-probe.mjs; mount | head -5
