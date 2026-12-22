@@ -1,0 +1,46 @@
+name: x100-um-new2
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  umount:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          cat > /tmp/t.py <<'PY'
+          import os, subprocess, time
+          def sh(*a):
+              r = subprocess.run(a, capture_output=True, text=True)
+              return r.returncode, (r.stdout + r.stderr).strip()
+          link = os.path.expanduser('~/.xenoci-disk')
+          print('X100U link', os.path.islink(link) and os.readlink(link), [l for l in sh('mount')[1].split('\n') if 'xenoci' in l])
+          print('X100U sudo', sh('which', 'sudo', 'umount', 'mount'))
+          at = os.readlink(link) if os.path.islink(link) else link
+          part = next(l.split()[0] for l in sh('mount')[1].split('\n') if f' on {at} ' in l)
+          dev = part[:-2]; raw = dev.replace('/dev/', '/dev/r')
+          spot = os.path.expanduser('~/x100mp'); os.makedirs(spot, exist_ok=True)
+          for i in range(6):
+              print('X100U clear', sh('sudo', 'diskutil', 'unmountDisk', 'force', dev), flush=True)
+              time.sleep(1)
+              print('X100U dd', sh('sudo', 'dd', f'if={raw}', 'of=/tmp/gpt.bin', 'bs=17408', 'count=1', 'status=none')[0], sh('sudo', 'dd', 'if=/tmp/gpt.bin', f'of={raw}', 'bs=17408', 'count=1', 'conv=notrunc', 'status=none')[0])
+              t0 = time.time(); now = None
+              while time.time() - t0 < 10 and not now:
+                  now = next((l for l in sh('mount')[1].split('\n') if l.startswith(part + ' ')), None)
+              t1 = time.time()
+              print('X100U', i, f'auto after {t1 - t0:.2f}s', now)
+              if not now: continue
+              tries = []
+              while time.time() - t1 < 8:
+                  a = time.time(); r = sh('sudo', 'umount', '/Volumes/xenocisticky'); tries.append(f'{a - t1:.2f}s rc={r[0]} {r[1][:140]}')
+                  if r[0] == 0: break
+                  time.sleep(0.05)
+              print('X100U', i, f'n={len(tries)}', tries[0], '...', tries[-1])
+              m = sh('sudo', 'mount', '-t', 'hfs', part, spot); print('X100U mount', m, flush=True)
+              time.sleep(2)
+              print('X100U after', [l for l in sh('mount')[1].split('\n') if l.startswith(part + ' ')], flush=True)
+          PY
+          python3 /tmp/t.py
+      - if: always()
+        run: |
+          sudo log show --last 4m --style compact --predicate 'process == "diskarbitrationd" OR (process == "kernel" AND eventMessage CONTAINS[c] "hfs") OR process == "umount" OR (process == "sudo" AND eventMessage CONTAINS "umount")' 2>/dev/null | grep -iE "disk[0-9]+s2|umount|hfs|xenocisticky" | cut -c1-260 | tail -70 | sed 's/^/X100U log /'
