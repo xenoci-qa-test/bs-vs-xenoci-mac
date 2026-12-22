@@ -10,37 +10,45 @@ jobs:
   mount:
     name: x100-mount
     runs-on: xenobox-macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: move
-        run: |
-          V=~/.xenoci-disk
-          if [ -L "$V" ]; then
-            at=$(readlink "$V"); part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $at (.*#\1#p")
-            t0=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')
-            cd /; sudo umount "$at"; rm "$V"; mkdir "$V"; sudo mount -t hfs "$part" "$V"
-            echo "X100P mount moved_ms=$(( $(perl -MTime::HiRes=time -e 'printf "%d", time*1000') - t0 ))"
-          fi
-          echo "X100P mount table $(mount | grep xenoci | tr '\n' ';')"
-      - name: build
-        env:
-          EDIT: ${{ inputs.edit }}
-        run: |
-          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
-          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
-          K=~/Library/Caches/CocoaPods/x100-times.json
-          S=~/x100-src
-          rm -rf "$S"; cp -Rp spm "$S"; cd "$S"
-          cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig || true
-          if [ -f "$K" ]; then python3 "$GITHUB_WORKSPACE/tools/tree-times.py" restore "$S" "$K"; else python3 "$GITHUB_WORKSPACE/tools/tree-times.py" save "$S" "$K"; fi
-          [ "$EDIT" = 0 ] || printf '\nlet xenoBenchSame%s = %s\n' "$EDIT" "$EDIT" >> IceCubesApp/App/Main/IceCubesApp.swift
-          W=$(printf '%s' "$PATH" | tr ':' '\n' | grep xenoci-bin- | head -1)
-          if [ -n "$W" ]; then ln -sfn "$W" /tmp/x100-wrap; PATH=$(printf '%s' "$PATH" | sed "s#$W#/tmp/x100-wrap#g"); fi
-          echo "X100P mount path was=$W now=$PATH"
-          s=$(date +%s)
-          python3 "$GITHUB_WORKSPACE/tools/build-gaps.py" /tmp/b.log xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO || { tail -30 /tmp/b.log; exit 1; }
-          echo "X100P mount edit=$EDIT seconds=$(( $(date +%s) - s )) compile_lines=$(grep -cE '^(SwiftCompile|CompileC|SwiftDriver Compilation) ' /tmp/b.log)"
-          echo "X100P mount links $(grep -c '^Ld ' /tmp/b.log)"
-          python3 "$GITHUB_WORKSPACE/tools/plan-diff.py"
-          echo "X100P mount ids $(stat -f 'dev=%d ino=%i' ~/.xenoci-disk ~/x100-src/IceCubesApp.xcodeproj /Applications/Xcode_27.2*.app/Contents/Info.plist | tr '\n' ' ')"
+      - run: |
+          cat > /tmp/w.mjs <<'JS'
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          const [root, mode] = process.argv.slice(2), wide = Number(mode);
+          let n = 0, bytes = 0;
+          const pending = [root];
+          const one = async () => {
+            while (pending.length) {
+              const dir = pending.pop();
+              const items = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+              const look = async (e) => { const st = await fs.lstat(path.join(dir, e.name), { bigint: true }).catch(() => null); n++; bytes += Number(st?.size ?? 0); if (e.isDirectory()) pending.push(path.join(dir, e.name)); };
+              if (wide > 1) await Promise.all(items.map(look)); else for (const e of items) await look(e);
+            }
+          };
+          const t = performance.now();
+          let live = 0;
+          await new Promise((done) => { const step = () => { while (live < wide && pending.length) { live++; const d = pending.pop(); (async () => { const keep = pending.splice(0); pending.push(d); pending.push(...keep); await one(); })().finally(() => { live--; if (!live && !pending.length) done(); else step(); }); } }; step(); });
+          console.log('X100V walk wide=' + wide, 'n=' + n, 'MB=' + Math.round(bytes / 1e6), Math.round(performance.now() - t) + 'ms');
+          JS
+          N=$(ls ~/actions-runner/externals/node24/bin/node); ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
+          V=~/.xenoci-disk; [ ! -L "$V" ] || exit 1
+          part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $V (.*#\1#p"); raw=$(echo $part | sed 's#/dev/#/dev/r#')
+          grep -o '"leaseMs":[0-9]*' ~/.xenoci-repo-disk/state.json | sed 's/^/X100V /'
+          again() { cd /; sudo diskutil unmount $part >/dev/null; sudo mkdir -p "$V"; a=$(ms); sudo mount -t hfs $part "$V"; echo "X100V mount $(( $(ms) - a ))ms"; }
+          echo "X100V warm"; $N /tmp/w.mjs $V 1
+          for w in 1 16 1 16; do again; $N /tmp/w.mjs $V $w; $N /tmp/w.mjs $V 1; done
+          sudo python3 - "$raw" <<'PY'
+          import os, random, sys, time
+          fd = os.open(sys.argv[1], os.O_RDONLY); size = 5 * 1024**3
+          for bs, n in ((4096, 400), (65536, 200), (1048576, 200)):
+              t = time.time()
+              for _ in range(n): os.pread(fd, bs, random.randrange(size // bs) * bs)
+              d = time.time() - t; print(f'X100V random {bs} {d / n * 1000:.2f}ms each {bs * n / d / 1e6:.0f}MB/s', flush=True)
+          t = time.time()
+          for i in range(1000): os.pread(fd, 1048576, i * 1048576)
+          print(f'X100V sequential {1048.576 / (time.time() - t):.0f}MB/s')
+          PY
+          again; a=$(ms); sudo cat "$V/.HFS+ Private Directory Data" >/dev/null 2>&1; F=$(find $V/home/Library/Developer/Xcode/DerivedData -type f -size +1M | head -400); a=$(ms); echo "$F" | tr '\n' '\0' | xargs -0 cat | wc -c | sed 's/^/X100V bytes /'; echo "X100V read files $(( $(ms) - a ))ms"
+          exit 1
