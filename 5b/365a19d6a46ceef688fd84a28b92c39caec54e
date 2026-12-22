@@ -1,0 +1,14 @@
+.github/workflows/x100-net6.yml
+  h_3d9aaf5c10acb3 1-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b365a19d6a46ceef688fd84a28b92c39caec54e",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
