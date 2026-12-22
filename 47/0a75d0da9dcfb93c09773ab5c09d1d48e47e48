@@ -1,0 +1,23 @@
+.github/workflows/x100-keep.yml
+  s_d895e9f5a7ec4c::t_5590802ce1c9c8 1-24
+tools/keep-times-experiment.sh
+  s_d895e9f5a7ec4c::t_6f9ed90ad9d776 1-43
+tools/keep-times.py
+  s_d895e9f5a7ec4c::t_fb36050a71cf9a 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "470a75d0da9dcfb93c09773ab5c09d1d48e47e48",
+  "prompts": {},
+  "sessions": {
+    "s_d895e9f5a7ec4c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b6d1a8a-48cf-4755-ae9d-5ecef0c707d2",
+        "model": "unknown"
+      },
+      "human_author": "001005HS <99410048+001005HS@users.noreply.github.com>"
+    }
+  }
+}
