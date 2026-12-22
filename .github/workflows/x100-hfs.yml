@@ -1,0 +1,24 @@
+name: hfs-roundtrip-experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/hfs-roundtrip-experiment.sh', 'tools/tree-times.py', '.github/workflows/x100-hfs.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    name: ${{ matrix.app }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [pods, spm]
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_27.2*.app | head -1)"
+      - name: experiment
+        working-directory: ${{ matrix.app }}
+        run: bash "$GITHUB_WORKSPACE/tools/hfs-roundtrip-experiment.sh" ${{ matrix.app }}
