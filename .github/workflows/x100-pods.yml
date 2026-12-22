@@ -43,5 +43,6 @@ jobs:
       - name: test
         run: |
           set -o pipefail
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];k=sorted((x for x in d if 'iOS' in x),key=lambda x:[int(n) for n in x.split('iOS-')[1].split('-')]);print([v['udid'] for r in reversed(k) for v in d[r] if v['name'].startswith('iPhone')][0])")
+          xcrun simctl list devices available -j | python3 -c "import json,sys;[print('X100_RUNTIME',k,[x['name'] for x in v]) for k,v in json.load(sys.stdin)['devices'].items()]"
+          id=$(python3 "$GITHUB_WORKSPACE/tools/pick-iphone.py")
           xcodebuild test-without-building -workspace BenchPods.xcworkspace -scheme BenchPods -destination "id=$id" | tail -8

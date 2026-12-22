@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['tools/**', '.github/workflows/x100-mtime.yml']
+    paths: ['tools/mtime-experiment.sh', 'tools/content-times.py', '.github/workflows/x100-mtime.yml']
 permissions:
   contents: read
 jobs:
