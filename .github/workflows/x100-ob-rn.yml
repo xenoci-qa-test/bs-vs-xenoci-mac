@@ -1,0 +1,80 @@
+name: x100-ob-rn
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: rn
+    steps:
+      - name: nobrowse
+        working-directory: /tmp
+        run: |
+          V=~/.xenoci-disk; g=$(grep -oE '"generation": ?[0-9]+' ~/.xenoci-repo-disk/state.json | grep -oE '[0-9]+' | head -1); echo "X100N generation=$g $(mount | grep -E 'xenocisticky|xenoci-disk')"
+          [ "$g" = 0 ] || exit 0
+          at=$V; [ ! -L "$V" ] || at=$(readlink "$V")
+          part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $at (.*#\1#p"); [ -n "$part" ]
+          sync; sudo umount "$at" || sudo diskutil unmount "$part" || sudo diskutil unmount force "$part"
+          [ ! -L "$V" ] || rm "$V"; mkdir -p "$V"; sudo mount -t hfs -o nobrowse "$part" "$V"
+          echo "X100N now $(mount | grep xenoci-disk) $(ls -A $V | tr '\n' ' ')"; ls ~/Library/Developer/Xcode/DerivedData >/dev/null && echo "X100N derived ok"
+      - uses: actions/checkout@v4
+      - name: product code
+        working-directory: /tmp
+        run: |
+          S=~/.xenoci-repo-disk; w=$(command -v xcodebuild); d=$(dirname "$w"); echo "X100D wrapper $w $(grep -c 'disk.mjs" mtime' "$w")"
+          chmod u+w "$S/disk.mjs" "$d" "$d/xcodebuild" "$d/xcrun" 2>/dev/null || true; cp "$GITHUB_WORKSPACE/tools/ob.mjs" "$S/disk.mjs"
+          for t in xcodebuild xcrun; do sed -i '' "s/disk.mjs\" mtime ||/disk.mjs\" mtime $t \"\$@\" ||/" "$d/$t"; done; grep 'disk.mjs" mtime' "$w" | sed 's/^/X100D /'
+          cat > /tmp/rec.mjs <<'JS'
+          import fs from 'node:fs/promises'; import path from 'node:path'; import os from 'node:os';
+          const root = path.join(os.homedir(), 'Library/Developer/Xcode/DerivedData'), file = path.join(os.homedir(), '.xenoci-repo-disk/state.json'), records = [];
+          const projects = (await fs.readdir(root).catch(() => [])).sort();
+          for (const dir of [root, ...['', ...projects].map((name) => path.join(root, name, 'Build/Intermediates.noindex/XCBuildData'))]) for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+            if (!entry.isFile()) continue; const st = await fs.stat(path.join(dir, entry.name), { bigint: true });
+            records.push(path.relative(root, path.join(dir, entry.name)) + ' ' + st.size + ' ' + st.mtimeNs);
+          }
+          const state = JSON.parse(await fs.readFile(file, 'utf8')); state.buildRecords = records.sort(); await fs.writeFile(file, JSON.stringify(state)); console.log('X100D records', records.length, 'generation', state.lease.generation);
+          JS
+          "$(cat $S/node)" /tmp/rec.mjs
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ github.workspace }}/rn/package-lock.json
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            rn/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: rn-${{ runner.os }}-${{ hashFiles('rn/package-lock.json', 'rn/ios/Podfile') }}
+          restore-keys: rn-${{ runner.os }}-
+      - name: deps
+        run: |
+          npm ci --no-audit --no-fund
+          cd ios && pod install | tail -5
+      - name: test
+        run: |
+          npm test -- --ci
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build -workspace ios/BenchRN.xcworkspace -scheme BenchRN -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO > /tmp/b.log || { tail -40 /tmp/b.log; exit 1; }
+          echo "X100D compile=$(grep -cE '^(CompileC|SwiftCompile|SwiftEmitModule|ScanDependencies) ' /tmp/b.log)"
+      - name: look
+        if: always()
+        working-directory: /tmp
+        run: |
+          S=~/.xenoci-repo-disk; cat $S/builds/* 2>/dev/null | sed 's/ $//' | sed 's/^/X100D build window /'; echo; ls $S | tr '\n' ' ' | sed 's/^/X100D state /'; echo; ps ax | grep 'disk.mjs building' | grep -v grep | sed 's/^/X100D left /'; echo "X100D done"
