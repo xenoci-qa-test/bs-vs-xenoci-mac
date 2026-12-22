@@ -1,0 +1,42 @@
+name: x100-pub
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        required: true
+permissions:
+  contents: read
+jobs:
+  pub:
+    name: x100-pub
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: false
+      - name: first
+        run: |
+          stamp() { perl -MTime::HiRes=time -ne 'BEGIN{$|=1;$t=time} $n=time; printf "%6.1f %s\n", $n-$t, substr($_,0,160) =~ s/\n//r; $t=$n'; }
+          echo "X100P pub_cache=$PUB_CACHE root=$FLUTTER_ROOT"
+          df -h "$FLUTTER_ROOT" "${PUB_CACHE:-$HOME}" . | sed 's/^/X100P /'
+          a=$(date +%s); flutter pub get -v 2>&1 | stamp > /tmp/v1; b=$(date +%s)
+          echo "X100P first $((b-a))s"; awk '$1>=1.5 {print "X100P slow", $0}' /tmp/v1 | head -40
+          du -sh "${PUB_CACHE:-$HOME/.pub-cache}" "$FLUTTER_ROOT/bin/cache" | sed 's/^/X100P /'
+          find "${PUB_CACHE:-$HOME/.pub-cache}" -type f | wc -l | sed 's/^/X100P files /'
+      - name: pub only
+        run: |
+          rm -rf "${PUB_CACHE:-$HOME/.pub-cache}" .dart_tool
+          a=$(date +%s); flutter pub get > /tmp/o 2>&1; b=$(date +%s); echo "X100P pub_only $((b-a))s"
+          rm -rf .dart_tool; a=$(date +%s); flutter pub get > /tmp/o 2>&1; b=$(date +%s); echo "X100P cached $((b-a))s"
+      - name: download speed
+        run: |
+          for u in https://storage.googleapis.com/flutter_infra_release/flutter/$(cat "$FLUTTER_ROOT/bin/cache/engine.stamp")/ios/artifacts.zip https://pub.dev/api/packages/http https://pub.dev/api/archives/http-1.2.0.tar.gz; do
+            for i in 1 2 3; do curl -sSL -o /dev/null -w "X100P %{http_code} %{time_starttransfer}s first %{time_total}s total %{size_download}B $u\n" "$u"; done
+          done
