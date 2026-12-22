@@ -1,0 +1,16 @@
+flutter/pubspec.lock
+  h_3d9aaf5c10acb3 156,159
+flutter/pubspec.yaml
+  h_3d9aaf5c10acb3 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "851159a236eb94a8e2ac592ac08324b342110af0",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
