@@ -1,0 +1,21 @@
+name: x100-conns
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  conns:
+    name: x100-conns
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: pods
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          env | grep -iE '^(https?|all|no)_proxy=' | sed -E 's#//[^@/]*@#//***@#'
+          (while :; do echo "$(date +%H:%M:%S) proxy=$(netstat -an -p tcp | grep -E '\.3128 ' | awk '{print $6}' | sort | uniq -c | tr '\n' ' ')"; sleep 1; done) > /tmp/conns &
+          S=$!
+          for i in 1 2 3; do rm -rf ~/.cocoapods/repos/trunk ~/Library/Caches/CocoaPods; pod install > /tmp/pod$i.log 2>&1 && r=ok || r=fail; echo "X100C pod$i $r $(date +%H:%M:%S) $(grep -m1 -E 'reset|fatal' /tmp/pod$i.log)"; rm -rf Pods; done
+          kill $S
+          sort -t= -k2 /tmp/conns >/dev/null; sed 's/^/X100C /' /tmp/conns
