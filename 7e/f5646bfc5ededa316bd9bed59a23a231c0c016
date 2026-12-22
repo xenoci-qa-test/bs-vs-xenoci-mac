@@ -1,0 +1,14 @@
+.github/workflows/x100-nb-spm.yml
+  h_3d9aaf5c10acb3 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ef5646bfc5ededa316bd9bed59a23a231c0c016",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
