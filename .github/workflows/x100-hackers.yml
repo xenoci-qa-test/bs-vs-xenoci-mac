@@ -1,0 +1,50 @@
+name: x100-hackers
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    name: x100-hackers
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      OPTIONS: -scmProvider system -skipMacroValidation -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: xenobox-dev/benchmark-hackers
+          ref: ${{ inputs.commit }}
+      - name: move
+        run: |
+          V=~/.xenoci-disk
+          if [ -L "$V" ]; then
+            at=$(readlink "$V"); part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $at (.*#\1#p")
+            cd /; sudo umount "$at"; rm "$V"; mkdir "$V"; sudo mount -t hfs "$part" "$V"; echo "X100H moved"
+          fi
+          echo "X100H table $(mount | grep xenoci | tr '\n' ';')"
+      - name: build
+        run: |
+          W=$(printf '%s' "$PATH" | tr ':' '\n' | grep xenoci-bin | head -1)
+          if [ -n "$W" ]; then ln -sfn "$W" /tmp/x100-wrap; PATH=$(printf '%s' "$PATH" | sed "s#$W#/tmp/x100-wrap#g"); fi
+          echo "X100H cores=$(sysctl -n hw.ncpu) wrap=$W pwd=$(pwd -P)"
+          python3 - <<'PY'
+          import json,os
+          p=os.path.expanduser('~/.xenoci-disk/source-times.json')
+          d=json.load(open(p)) if os.path.exists(p) else None
+          print('X100H saved', d and {'base':d['base'],'savedAtMs':d['savedAtMs'],'tops':{k:len(v) for k,v in d['tops'].items()}})
+          PY
+          stat -f 'X100H before %N %Fm' App/*.swift | head -3
+          xcodebuild -resolvePackageDependencies -project Hackers.xcodeproj -scheme Hackers $OPTIONS > /tmp/r.log 2>&1 || { tail -30 /tmp/r.log; exit 1; }
+          grep -E 'xenobox|xenoci' /tmp/r.log | sed 's/^/X100H resolve /' || true
+          stat -f 'X100H after %N %Fm' App/*.swift | head -3
+          s=$(date +%s)
+          xcodebuild build -project Hackers.xcodeproj -scheme Hackers $OPTIONS -destination 'generic/platform=iOS Simulator' -configuration Debug -disableAutomaticPackageResolution > /tmp/b.log 2>&1 || { grep error: /tmp/b.log | head; tail -30 /tmp/b.log; exit 1; }
+          echo "X100H ${{ inputs.commit }} seconds=$(( $(date +%s) - s )) swift=$(grep -cE '^Swift(Compile|EmitModule) ' /tmp/b.log || true) links=$(grep -c '^Ld ' /tmp/b.log || true) plan=$(grep -c '^SwiftDriver ' /tmp/b.log || true)"
+          grep -E '^Swift(Compile|EmitModule) ' /tmp/b.log | grep -oE "in target '[^']+'" | sort | uniq -c | sort -rn | head -15 | sed 's/^/X100H target /' || true
+          grep -E '^SwiftDriver ' /tmp/b.log | head -3 | cut -c1-300 | sed 's/^/X100H plan /' || true
+          ls ~/Library/Developer/Xcode/DerivedData | sed 's/^/X100H dd /'
