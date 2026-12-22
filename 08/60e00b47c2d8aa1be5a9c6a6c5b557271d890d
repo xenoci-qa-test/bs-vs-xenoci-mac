@@ -1,0 +1,20 @@
+.github/workflows/x100-w10-flutter.yml
+  h_3d9aaf5c10acb3 1-37
+.github/workflows/x100-w10-pods.yml
+  h_3d9aaf5c10acb3 1-44
+.github/workflows/x100-w10-rn.yml
+  h_3d9aaf5c10acb3 1-47
+.github/workflows/x100-w10-spm.yml
+  h_3d9aaf5c10acb3 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0860e00b47c2d8aa1be5a9c6a6c5b557271d890d",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
