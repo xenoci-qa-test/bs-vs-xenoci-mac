@@ -1,0 +1,41 @@
+name: x100-flutter
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['flutter/**']
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+      - name: deps
+        run: |
+          flutter pub get | tail -3
+      - name: test
+        run: |
+          flutter test
+      - name: build
+        run: |
+          flutter build ios --simulator --debug | tail -5

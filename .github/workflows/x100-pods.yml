@@ -1,0 +1,47 @@
+name: x100-pods
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pods/**']
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: pods
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            pods/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('pods/Podfile') }}
+          restore-keys: pods-${{ runner.os }}-
+      - name: deps
+        run: |
+          pod install | tail -5
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -workspace BenchPods.xcworkspace -scheme BenchPods -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO | tail -5
+      - name: test
+        run: |
+          set -o pipefail
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];k=sorted((x for x in d if 'iOS' in x),key=lambda x:[int(n) for n in x.split('iOS-')[1].split('-')]);print([v['udid'] for r in reversed(k) for v in d[r] if v['name'].startswith('iPhone')][0])")
+          xcodebuild test-without-building -workspace BenchPods.xcworkspace -scheme BenchPods -destination "id=$id" | tail -8

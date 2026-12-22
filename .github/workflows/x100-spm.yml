@@ -1,0 +1,41 @@
+name: x100-spm
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['spm/**']
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: spm
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('spm/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+      - name: deps
+        run: |
+          cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig || true
+          xcodebuild -resolvePackageDependencies -project IceCubesApp.xcodeproj -scheme IceCubesApp | tail -3
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO | tail -5

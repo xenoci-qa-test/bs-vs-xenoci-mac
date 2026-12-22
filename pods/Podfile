@@ -1,0 +1,21 @@
+platform :ios, '16.0'
+use_frameworks! :linkage => :static
+target 'BenchPods' do
+  pod 'Alamofire', '5.10.2'
+  pod 'SnapKit', '5.7.1'
+  pod 'RxSwift', '6.9.0'
+  pod 'RxCocoa', '6.9.0'
+  pod 'SDWebImage', '5.21.0'
+  pod 'lottie-ios', '4.5.1'
+  pod 'SwiftyJSON', '5.0.2'
+  pod 'IQKeyboardManagerSwift', '7.1.1'
+  pod 'Realm', '10.54.2'
+  target 'BenchPodsTests' do
+    inherit! :search_paths
+  end
+end
+post_install do |installer|
+  installer.pods_project.targets.each do |t|
+    t.build_configurations.each { |c| c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0' }
+  end
+end

@@ -1,0 +1,51 @@
+name: x100-rn
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['rn/**']
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: rn
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rn/package-lock.json
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            rn/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: rn-${{ runner.os }}-${{ hashFiles('rn/package-lock.json', 'rn/ios/Podfile') }}
+          restore-keys: rn-${{ runner.os }}-
+      - name: deps
+        run: |
+          npm ci --no-audit --no-fund
+          cd ios && pod install | tail -5
+      - name: test
+        run: |
+          npm test -- --ci
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build -workspace ios/BenchRN.xcworkspace -scheme BenchRN -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO | tail -5
