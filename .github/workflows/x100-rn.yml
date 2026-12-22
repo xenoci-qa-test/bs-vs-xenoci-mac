@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: rn/package-lock.json
+          cache-dependency-path: ${{ github.workspace }}/rn/package-lock.json
       - name: cache
         uses: actions/cache@v4
         with:
