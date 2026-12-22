@@ -1,0 +1,41 @@
+name: x100-probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    name: x100-probe
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: spm
+    steps:
+      - uses: actions/checkout@v4
+      - name: disk
+        run: |
+          D=~/Library/Developer/Xcode/DerivedData
+          V=~/.xenoci-disk
+          echo "X100P mount $(mount | grep xenoci | tr '\n' ';')"
+          echo "X100P stat_T [$(/usr/bin/stat -f %T $V)] statfs_type $(/usr/bin/python3 -c 'import subprocess;print(1)' >/dev/null; node -e 'console.log(require("fs").statfsSync(process.env.HOME+"/.xenoci-disk").type)' 2>/dev/null)"
+          for p in Library/Developer/Xcode/DerivedData Library/Caches/org.swift.swiftpm Library/Caches/CocoaPods .cocoapods/repos .gradle/caches .gradle/wrapper .gem/ruby; do echo "X100P path $p link=[$(readlink ~/$p)] size=$(du -sLh ~/$p 2>/dev/null | cut -f1) entries=$(ls -A ~/$p 2>/dev/null | tr '\n' ',' | cut -c1-160)"; done
+          python3 - <<'E'
+          import os
+          root=os.path.realpath(os.path.expanduser('~/Library/Developer/Xcode/DerivedData')); n=z=0
+          for d,ds,fs in os.walk(root):
+              for f in fs:
+                  n+=1; z+= os.lstat(os.path.join(d,f)).st_mtime_ns % 10**9 == 0
+          print('X100P derived_files',n,'whole_second',z)
+          E
+      - name: build
+        run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig || true
+          for i in 1 2; do
+            s=$(date +%s)
+            xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO > /tmp/b$i.log 2>&1 || { tail -30 /tmp/b$i.log; exit 1; }
+            echo "X100P build $i seconds=$(( $(date +%s) - s )) compile_lines=$(grep -cE '^(SwiftCompile|CompileC|SwiftDriver Compilation) ' /tmp/b$i.log)"
+          done
+          ls -la ~/Library/Developer/Xcode/ | sed 's/^/X100P xcode_dir /'
