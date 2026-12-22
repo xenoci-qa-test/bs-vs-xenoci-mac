@@ -1,0 +1,14 @@
+.github/workflows/x100-conns.yml
+  h_3d9aaf5c10acb3 16-21,23-42,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bcf57c766b818cd068bcd1894f0c7507ea1bc3ed",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
