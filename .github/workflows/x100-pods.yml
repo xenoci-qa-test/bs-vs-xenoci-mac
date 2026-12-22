@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: xcode
         run: |
-          x=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
           [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
           xcodebuild -version
       - name: cache
