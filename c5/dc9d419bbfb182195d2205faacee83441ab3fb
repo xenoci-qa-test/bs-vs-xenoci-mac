@@ -1,0 +1,16 @@
+.github/workflows/x100-rnreal.yml
+  h_3d9aaf5c10acb3 22,35
+tools/checkout-mtime-guard.mjs
+  h_3d9aaf5c10acb3 24,76-77,92,105,115,122,148,150-152,164-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c5dc9d419bbfb182195d2205faacee83441ab3fb",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
