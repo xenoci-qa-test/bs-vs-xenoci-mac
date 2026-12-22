@@ -1,0 +1,14 @@
+.github/workflows/x100-rn.yml
+  h_3d9aaf5c10acb3 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cf31d22984527f1983f6a426d7f25762094f1014",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
