@@ -1,0 +1,14 @@
+tools/ob.mjs
+  h_3d9aaf5c10acb3 1-2,4-6,8-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4deb99a65b6b9746379e3e9ccc8d1ece93a5ada",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
