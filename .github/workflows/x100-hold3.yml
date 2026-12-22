@@ -1,0 +1,42 @@
+name: x100-hold3
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          cat > /tmp/h.py <<'PY'
+          import os, subprocess, time
+          def sh(*a):
+              t = time.time(); r = subprocess.run(a, capture_output=True, text=True)
+              return r.returncode, (r.stdout + r.stderr).strip(), time.time() - t
+          def table(part): return next((l for l in sh('mount')[1].split('\n') if l.startswith(part + ' ')), None)
+          def line(name, r): return f"{name}={r[2]:.2f}s/rc{r[0]}"
+          home = os.path.expanduser('~/.xenoci-disk')
+          part = next(l.split()[0] for l in sh('mount')[1].split('\n') if 'xenocisticky' in l or ' on ' + home + ' ' in l)
+          os.chdir('/')
+          dev = part[:-2]; raw = dev.replace('/dev/', '/dev/r'); at = os.path.expanduser('~/x100hold'); os.makedirs(at, exist_ok=True)
+          def move(label, here):
+              out = []; t0 = time.time()
+              u = sh('sudo', 'umount', here); out.append(line('umount', u))
+              if u[0]: out.append(line('force', sh('sudo', 'umount', '-f', here)))
+              out.append(line('mount', sh('sudo', 'mount', '-t', 'hfs', '-o', 'nobrowse', part, at)))
+              total = time.time() - t0; sh('sudo', 'chown', '501:20', at)
+              for i in range(300):
+                  os.makedirs(f'{at}/home/d{i}', exist_ok=True)
+                  with open(f'{at}/home/d{i}/f.h', 'w') as h: h.write('int x;\n' * 2000)
+              time.sleep(8); sh('sync'); now = table(part); e = sh('sudo', 'umount', at); f = sh('sudo', 'fsck_hfs', '-fn', part.replace('/dev/', '/dev/r'))
+              print('X100H', label, f'move={total:.2f}s', ' '.join(out), line('END', e), line('fsck', f), 'nobrowse' in (now or ''), flush=True)
+          real = table(part).split(' on ')[1].split(' (')[0]
+          print('X100H first', table(part), flush=True); move('fresh', real)
+          for rep in range(5):
+              sh('sudo', 'diskutil', 'unmountDisk', 'force', dev); time.sleep(1)
+              e = sh('sudo', 'diskutil', 'eraseDisk', 'JHFS+', 'xenocisticky', 'GPT', dev)
+              w = time.time()
+              while time.time() - w < 3 and not table(part): time.sleep(0.02)
+              move(f'erase{rep}', table(part).split(' on ')[1].split(' (')[0])
+          PY
+          python3 /tmp/h.py
