@@ -1,0 +1,16 @@
+.github/workflows/x100-rnsplit.yml
+  h_3d9aaf5c10acb3 1-40
+tools/checkout-mtime-guard.mjs
+  h_3d9aaf5c10acb3 158,165-166,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7963f82ce77d1c1b323c84db4163a2e3ba414940",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
