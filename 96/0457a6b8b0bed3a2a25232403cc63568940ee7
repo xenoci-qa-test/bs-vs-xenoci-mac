@@ -1,0 +1,14 @@
+.github/workflows/x100-probe.yml
+  h_3d9aaf5c10acb3 1-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "960457a6b8b0bed3a2a25232403cc63568940ee7",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
