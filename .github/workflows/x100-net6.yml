@@ -1,0 +1,51 @@
+name: x100-net6
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  net:
+    name: net ${{ matrix.n }}
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        n: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - name: connection limit
+        run: |
+          python3 - <<'PY'
+          import os, socket, time, urllib.parse
+          u = urllib.parse.urlparse(os.environ['https_proxy'])
+          held = []
+          for n in range(1, 200):
+              s = socket.create_connection((u.hostname, u.port), timeout=10)
+              import base64
+              auth = base64.b64encode(f'{u.username}:{urllib.parse.unquote(u.password)}'.encode()).decode()
+              try:
+                  s.sendall(f'CONNECT github.com:443 HTTP/1.1\r\nHost: github.com:443\r\nProxy-Authorization: Basic {auth}\r\n\r\n'.encode())
+                  a = s.recv(100)
+              except OSError as e:
+                  a = repr(e).encode()
+              if not a.startswith(b'HTTP/1.1 200'):
+                  print('X100N6 first refused connection', n, a[:60]); break
+              held.append(s)
+          else:
+              print('X100N6 no refusal up to', len(held))
+          PY
+      - name: pods
+        working-directory: pods
+        run: |
+          for i in 1 2 3; do rm -rf Pods ~/.cocoapods/repos/trunk ~/Library/Caches/CocoaPods; a=$(date +%s); pod install > /tmp/pod$i.log 2>&1 && r=ok || r=fail; echo "X100N6 pod$i $r $(( $(date +%s) - a ))s $(grep -m1 -E 'reset|fatal' /tmp/pod$i.log | cut -c1-120)"; done
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+      - name: pub
+        working-directory: flutter
+        run: |
+          flutter --version > /dev/null
+          for i in 1 2 3; do rm -rf ~/.pub-cache .dart_tool; a=$(date +%s); flutter pub get -v > /tmp/pub$i.log 2>&1 && r=ok || r=fail; echo "X100N6 pub$i $r $(( $(date +%s) - a ))s retries=$(grep -ciE 'retry|attempt' /tmp/pub$i.log)"; done
