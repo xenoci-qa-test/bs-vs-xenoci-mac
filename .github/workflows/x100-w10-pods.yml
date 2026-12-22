@@ -1,0 +1,44 @@
+name: x100-w10-pods
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: pods
+    steps:
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            pods/Pods
+            ~/Library/Caches/CocoaPods
+          key: w10-pods-${{ runner.os }}-${{ hashFiles('pods/Podfile') }}
+          restore-keys: w10-pods-${{ runner.os }}-
+      - name: deps
+        run: |
+          pod install | tail -5
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -workspace BenchPods.xcworkspace -scheme BenchPods -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO | tail -5
+      - name: test
+        run: |
+          set -o pipefail
+          xcrun simctl list devices available -j | python3 -c "import json,sys;[print('X100_RUNTIME',k,[x['name'] for x in v]) for k,v in json.load(sys.stdin)['devices'].items()]"
+          id=$(python3 "$GITHUB_WORKSPACE/tools/pick-iphone.py")
+          xcodebuild test-without-building -workspace BenchPods.xcworkspace -scheme BenchPods -destination "id=$id" | tail -8
