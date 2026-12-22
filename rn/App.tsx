@@ -1,5 +1,5 @@
 /**
- * Sample React Native App 2
+ * Sample React Native App 194556
  * https://github.com/facebook/react-native
  *
  * @format
