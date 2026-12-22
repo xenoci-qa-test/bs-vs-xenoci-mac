@@ -1,0 +1,62 @@
+name: x100-hold1
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          cat > /tmp/h.py <<'PY'
+          import os, subprocess, time
+          def sh(*a):
+              r = subprocess.run(a, capture_output=True, text=True)
+              return r.returncode, (r.stdout + r.stderr).strip()
+          def table(part): return next((l for l in sh('mount')[1].split('\n') if l.startswith(part + ' ')), None)
+          def one(t): return t[1][:700].replace('\n', ' ; ')
+          def spot(at): print('X100H spotlight', one(sh('sudo', 'mdutil', '-s', at)), '| root', os.listdir(at), flush=True)
+          def quiet(at):
+              open(at + '/.metadata_never_index', 'a').close()
+              sh('sudo', 'rm', '-rf', at + '/.fseventsd'); os.makedirs(at + '/.fseventsd', exist_ok=True); open(at + '/.fseventsd/no_log', 'a').close()
+              a = sh('sudo', 'rm', '-rf', at + '/.Spotlight-V100'); b = sh('sudo', 'mdutil', '-i', 'off', at)
+              print('X100H quiet', a, one(b), flush=True)
+          def off(label, at, part):
+              for i in range(3):
+                  t = time.time(); r = sh('sudo', 'umount', at); print('X100H', label, f'umount {i} rc={r[0]} {time.time() - t:.2f}s', one(r), flush=True)
+                  if r[0] == 0: return True
+                  if i == 0: print('X100H', label, 'holders', one(sh('sh', '-c', f"sudo lsof -n 2>/dev/null | grep -F '{at}/' | awk '{{print $1,$2,$3,$NF}}' | sort | uniq -c | head -12")), flush=True)
+                  time.sleep(1)
+              r = sh('sudo', 'diskutil', 'unmount', at); print('X100H', label, 'diskutil', r[0], one(r), flush=True)
+              return r[0] == 0
+          home = os.path.expanduser('~/.xenoci-disk')
+          part = next(l.split()[0] for l in sh('mount')[1].split('\n') if 'xenocisticky' in l or ' on ' + home + ' ' in l)
+          print('X100H start', table(part), 'link' if os.path.islink(home) else 'folder'); spot(home)
+          os.chdir('/')
+          if not os.path.islink(home):
+              if not off('real', home, part):
+                  print('X100H mds restart', one(sh('sudo', 'killall', 'mds', 'mds_stores'))); time.sleep(1)
+                  if not off('real-after-mds', home, part): print('X100H force', one(sh('sudo', 'diskutil', 'unmount', 'force', part)))
+          dev = part[:-2]; raw = dev.replace('/dev/', '/dev/r'); at = os.path.expanduser('~/x100hold'); os.makedirs(at, exist_ok=True)
+          for rep in range(3):
+              for way in ('mount', 'diskutil', 'nobrowse', 'quiet-first', 'stay'):
+                  sh('sudo', 'diskutil', 'unmountDisk', 'force', dev); sh('sudo', 'newfs_hfs', '-J', '-v', 'xenocisticky', part.replace('/dev/', '/dev/r')); time.sleep(1)
+                  sh('sudo', 'dd', f'if={raw}', 'of=/tmp/gpt.bin', 'bs=17408', 'count=1', 'status=none'); sh('sudo', 'dd', 'if=/tmp/gpt.bin', f'of={raw}', 'bs=17408', 'count=1', 'conv=notrunc', 'status=none')
+                  t0 = time.time()
+                  while time.time() - t0 < 10 and not table(part): pass
+                  if not table(part): print('X100H no auto mount'); continue
+                  auto = table(part).split(' on ')[1].split(' (')[0]; time.sleep(0.54)
+                  where = at
+                  if way == 'stay': where = auto
+                  else:
+                      if way == 'quiet-first': sh('sudo', 'chown', '501:20', auto); quiet(auto)
+                      u = sh('sudo', 'umount', auto); u = u if u[0] == 0 else sh('sudo', 'diskutil', 'unmount', part)
+                      m = sh('sudo', 'diskutil', 'mount', '-mountPoint', at, part) if way == 'diskutil' else sh('sudo', 'mount', '-t', 'hfs', *(['-o', 'nobrowse'] if way == 'nobrowse' else []), part, at)
+                      print('X100H', rep, way, 'moved', u[0], m[0], one(m), flush=True)
+                  sh('sudo', 'chown', '501:20', where); quiet(where)
+                  for i in range(400):
+                      os.makedirs(f'{where}/home/d{i}', exist_ok=True)
+                      with open(f'{where}/home/d{i}/f.h', 'w') as h: h.write('int x;\n' * 2000)
+                  time.sleep(12); print('X100H', rep, way, table(part)); spot(where); sh('sync'); quiet(where); off(f'{rep} {way}', where, part)
+          PY
+          python3 /tmp/h.py
