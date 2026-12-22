@@ -1,0 +1,14 @@
+spm/Packages/DesignSystem/Package.swift
+  h_3d9aaf5c10acb3 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "de1e25b176a7505c1db695090a37fd30478c2b12",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
