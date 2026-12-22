@@ -43,7 +43,7 @@ jobs:
           V=~/.xenoci-disk; [ ! -L "$V" ] || exit 1
           part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $V (.*#\1#p"); raw=$(echo $part | sed 's#/dev/#/dev/r#')
           grep -o '"leaseMs":[0-9]*' ~/.xenoci-repo-disk/state.json | sed 's/^/X100V /'
-          again() { cd /; sudo diskutil unmount $part >/dev/null; sudo mkdir -p "$V"; a=$(ms); sudo mount -t hfs $part "$V"; echo "X100V mount $(( $(ms) - a ))ms"; }
+          again() { cd /; sudo diskutil unmount force $part; sudo mkdir -p "$V"; a=$(ms); sudo mount -t hfs $part "$V"; echo "X100V mount $(( $(ms) - a ))ms"; }
           echo "X100V warm"; $N /tmp/w.mjs $V 1
           for w in 1 32 1 32; do again; $N /tmp/w.mjs $V $w; $N /tmp/w.mjs $V 1; done
           sudo python3 - "$raw" <<'PY'
