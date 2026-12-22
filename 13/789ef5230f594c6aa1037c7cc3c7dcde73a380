@@ -1,0 +1,14 @@
+.github/workflows/x100-mount.yml
+  h_3d9aaf5c10acb3 29,42-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13789ef5230f594c6aa1037c7cc3c7dcde73a380",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
