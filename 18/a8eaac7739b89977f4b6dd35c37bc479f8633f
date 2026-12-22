@@ -1,0 +1,16 @@
+tools/checkout-mtime-guard.mjs
+  h_3d9aaf5c10acb3 22,24-25,27-28,30-33,39-46,48,55,66,69-70,72-75,77-91,94-103,112,123
+tools/dep-times.mjs
+  h_3d9aaf5c10acb3 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "18a8eaac7739b89977f4b6dd35c37bc479f8633f",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
