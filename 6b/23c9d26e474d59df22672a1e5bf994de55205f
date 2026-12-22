@@ -1,0 +1,20 @@
+flutter/lib/main.dart
+  h_e90f0321dd544b 33
+pods/BenchPods/Greeting.swift
+  h_e90f0321dd544b 2
+rn/App.tsx
+  h_e90f0321dd544b 2
+spm/IceCubesApp/App/Main/IceCubesApp.swift
+  h_e90f0321dd544b 142-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6b23c9d26e474d59df22672a1e5bf994de55205f",
+  "prompts": {},
+  "humans": {
+    "h_e90f0321dd544b": {
+      "author": "001005HS <99410048+001005HS@users.noreply.github.com>"
+    }
+  }
+}
