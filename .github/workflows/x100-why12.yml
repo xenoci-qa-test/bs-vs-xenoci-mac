@@ -1,0 +1,16 @@
+name: x100-why12
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  why:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          mount | grep -E 'xenocisticky|xenoci-disk' | sed 's/^/X100Y now /'; sysctl -n kern.boottime | sed 's/^/X100Y boot /'
+          S=~/.xenoci-repo-disk; ls -la $S | sed 's/^/X100Y state /'
+          sudo log show --last 3m --info --debug --style compact --predicate 'process == "diskarbitrationd" OR process == "diskutil" OR process == "mount_hfs" OR process == "umount" OR process == "mdutil" OR process == "newfs_hfs" OR process == "fsck_hfs" OR (process == "sudo" AND eventMessage CONTAINS "COMMAND")' > /tmp/da.log 2>/dev/null || true
+          wc -l /tmp/da.log | sed 's/^/X100Y lines /'
+          grep -E 'COMMAND=' /tmp/da.log | cut -c1-260 | sed 's/^/X100Y cmd /' | tail -60
+          grep -E 'diskarbitrationd' /tmp/da.log | grep -E 'disk[0-9]+(s2)?|dissent|approv|timed|respon|unmount|mount' | cut -c1-230 | sed 's/^/X100Y da /' | tail -120
