@@ -1,10 +1,14 @@
 name: x100-rnreal
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        default: xenobox-macos-latest
 permissions:
   contents: read
 jobs:
   ios:
-    runs-on: xenobox-macos-latest
+    runs-on: ${{ inputs.label }}
     timeout-minutes: 80
     defaults:
       run:
