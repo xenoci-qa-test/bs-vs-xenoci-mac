@@ -20,7 +20,7 @@ jobs:
           part = next(l.split()[0] for l in sh('mount')[1].split('\n') if f' on {at} ' in l)
           dev = part[:-2]; raw = dev.replace('/dev/', '/dev/r')
           spot = os.path.expanduser('~/x100mp'); os.makedirs(spot, exist_ok=True)
-          for i in range(7):
+          for i in range(13):
               print('X100U clear', sh('sudo', 'diskutil', 'unmountDisk', 'force', dev), flush=True)
               if i: print('X100U new', sh('sudo', 'newfs_hfs', '-J', '-v', 'xenocisticky', part.replace('/dev/', '/dev/r'))[0])
               time.sleep(1)
@@ -31,15 +31,18 @@ jobs:
               t1 = time.time()
               print('X100U', i, f'auto after {t1 - t0:.2f}s', now)
               if not now: continue
+              way = ['umount', 'diskutil', 'force'][i % 3]
+              cmd = {'umount': ['sudo', 'umount', '/Volumes/xenocisticky'], 'diskutil': ['sudo', 'diskutil', 'unmount', part], 'force': ['sudo', 'diskutil', 'unmount', 'force', part]}[way]
               tries = []
-              while time.time() - t1 < 8:
-                  a = time.time(); r = sh('sudo', 'umount', '/Volumes/xenocisticky'); tries.append(f'{a - t1:.2f}s rc={r[0]} {r[1][:140]}')
-                  if len(tries) == 1 and r[0]: print('X100U who', sh('sudo', 'lsof', '+f', '--', '/Volumes/xenocisticky')[1][:600].replace('\n', ' ; '))
+              while time.time() - t1 < 0.54: time.sleep(0.005)
+              while time.time() - t1 < 15:
+                  a = time.time(); r = sh(*cmd); tries.append(f'{a - t1:.2f}+{time.time() - a:.2f}s rc={r[0]} {r[1][:140]}')
                   if r[0] == 0: break
+                  if len(tries) == 1: print('X100U who', sh('sudo', 'lsof', '+f', '--', '/Volumes/xenocisticky')[1][:900].replace('\n', ' ; '))
                   time.sleep(0.05)
-              print('X100U', i, f'n={len(tries)}', tries[0], '...', tries[-1])
+              print('X100U', i, way, f'n={len(tries)}', tries[0], '...', tries[-1])
               m = sh('sudo', 'mount', '-t', 'hfs', part, spot); print('X100U mount', m, flush=True)
-              time.sleep(2)
+              time.sleep(1.5)
               print('X100U after', [l for l in sh('mount')[1].split('\n') if l.startswith(part + ' ')], flush=True)
           PY
           python3 /tmp/t.py
