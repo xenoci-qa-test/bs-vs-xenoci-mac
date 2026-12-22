@@ -12,27 +12,28 @@ jobs:
           import os, subprocess, time
           def sh(*a):
               r = subprocess.run(a, capture_output=True, text=True)
-              return r.returncode, (r.stdout + r.stderr).strip().replace('\n', ' | ')
-          dev = sh('hdiutil', 'attach', '-nomount', 'ram://4194304')[1].split()[0]
-          part = dev + 's2'
+              return r.returncode, (r.stdout + r.stderr).strip()
+          print('X100U make', sh('hdiutil', 'create', '-size', '3g', '-type', 'SPARSE', '-fs', 'JHFS+', '-volname', 'xtest', '/tmp/x'))
           spot = os.path.expanduser('~/x100mp')
           os.makedirs(spot, exist_ok=True)
-          for i in range(8):
-              force = i >= 5
-              t0 = time.time()
-              e = sh('sudo', 'diskutil', 'eraseDisk', 'JHFS+', 'xtest', 'GPT', dev)
+          for i in range(12):
+              way = ['umount', 'umount', 'force'][i % 3]
+              p = subprocess.Popen(['hdiutil', 'attach', '/tmp/x.sparseimage'], stdout=subprocess.PIPE, text=True)
+              part = None
+              while not part:
+                  part = next((l.split()[0] for l in sh('mount')[1].split('\n') if ' on /Volumes/xtest' in l), None)
               t1 = time.time(); tries = []
               while time.time() - t1 < 20:
-                  if part + ' on ' not in sh('mount')[1].replace(' | ', '\n'):
-                      tries.append('absent')
                   a = time.time()
-                  r = sh('sudo', 'diskutil', 'unmount', 'force', part) if force else sh('sudo', 'umount', '/Volumes/xtest')
-                  tries.append(f'{a - t1:.2f}s rc={r[0]} {r[1][:90]}')
+                  r = sh('sudo', 'diskutil', 'unmount', 'force', part) if way == 'force' else sh('sudo', 'umount', '/Volumes/xtest')
+                  tries.append(f'{a - t1:.2f}+{time.time() - a:.2f}s rc={r[0]} {r[1][:110]}')
                   if r[0] == 0: break
-                  time.sleep(0.1)
+                  time.sleep(0.05)
               m = sh('sudo', 'mount', '-t', 'hfs', part, spot)
-              print('X100U', i, 'force' if force else 'umount', f'erase={t1 - t0:.1f}s n={len(tries)}', tries[0], '...', tries[-1], 'mount', m, sh('mount')[1].count(spot), flush=True)
+              print('X100U', i, way, f'n={len(tries)}', tries[0], '...', tries[-1], '| mount', m, flush=True)
+              p.wait()
+              time.sleep(2)
+              print('X100U after', [l for l in sh('mount')[1].split('\n') if 'xtest' in l or spot in l], sh('sudo', 'umount', part)[0], sh('hdiutil', 'detach', part[:-2])[0], flush=True)
               time.sleep(1)
-              u = sh('sudo', 'umount', spot); print('X100U back', u, flush=True)
           PY
           python3 /tmp/t.py
