@@ -1,0 +1,14 @@
+.github/workflows/x100-hold2.yml
+  h_3d9aaf5c10acb3 1-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0861d77b4cdc33376e3dac1b47c75ebb03299900",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
