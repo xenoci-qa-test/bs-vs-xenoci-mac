@@ -1,0 +1,38 @@
+name: x100-umount
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  umount:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          cat > /tmp/t.py <<'PY'
+          import os, subprocess, time
+          def sh(*a):
+              r = subprocess.run(a, capture_output=True, text=True)
+              return r.returncode, (r.stdout + r.stderr).strip().replace('\n', ' | ')
+          dev = sh('hdiutil', 'attach', '-nomount', 'ram://4194304')[1].split()[0]
+          part = dev + 's2'
+          spot = os.path.expanduser('~/x100mp')
+          os.makedirs(spot, exist_ok=True)
+          for i in range(8):
+              force = i >= 5
+              t0 = time.time()
+              e = sh('sudo', 'diskutil', 'eraseDisk', 'JHFS+', 'xtest', 'GPT', dev)
+              t1 = time.time(); tries = []
+              while time.time() - t1 < 20:
+                  if part + ' on ' not in sh('mount')[1].replace(' | ', '\n'):
+                      tries.append('absent')
+                  a = time.time()
+                  r = sh('sudo', 'diskutil', 'unmount', 'force', part) if force else sh('sudo', 'umount', '/Volumes/xtest')
+                  tries.append(f'{a - t1:.2f}s rc={r[0]} {r[1][:90]}')
+                  if r[0] == 0: break
+                  time.sleep(0.1)
+              m = sh('sudo', 'mount', '-t', 'hfs', part, spot)
+              print('X100U', i, 'force' if force else 'umount', f'erase={t1 - t0:.1f}s n={len(tries)}', tries[0], '...', tries[-1], 'mount', m, sh('mount')[1].count(spot), flush=True)
+              time.sleep(1)
+              u = sh('sudo', 'umount', spot); print('X100U back', u, flush=True)
+          PY
+          python3 /tmp/t.py
