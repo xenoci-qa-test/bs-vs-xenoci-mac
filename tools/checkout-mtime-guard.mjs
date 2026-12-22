@@ -21,6 +21,7 @@ const splitNul = (value) => String(value ?? '').split('\0').filter(Boolean);
 const FOLDER = 'folder';
 const LINK = 'link';
 const UNTRACKED = 'untracked';
+const OUTPUT = 'output';
 const BUILD_OUTPUT = /(?:^|\/)(?:\.build|[^/]+\.noindex|Build\/Products)\//;
 const SCRIPT_IN_PACKAGE = /(?:^|\/)node_modules\/.*\.(?:[cm]?[jt]sx?|map|md|flow)$/;
 const folderKeys = (files) => {
@@ -72,8 +73,8 @@ async function untrackedFiles(top) {
         const rel = folder + entry.name;
         if (entry.name === '.git') continue;
         if (entry.isSymbolicLink()) modes.set(rel, LINK);
-        else if (entry.isDirectory()) { if (!BUILD_OUTPUT.test(`${rel}/`)) inside.push(`${rel}/`); }
-        else if (entry.isFile() && !tracked.has(rel) && !SCRIPT_IN_PACKAGE.test(rel)) modes.set(rel, UNTRACKED);
+        else if (entry.isDirectory()) inside.push(`${rel}/`);
+        else if (entry.isFile() && !tracked.has(rel) && !SCRIPT_IN_PACKAGE.test(rel)) modes.set(rel, BUILD_OUTPUT.test(rel) ? OUTPUT : UNTRACKED);
       }
     });
     folders = inside;
@@ -88,7 +89,7 @@ const setTime = async (file, ms) => {
 
 export async function applySourceTimes({ top, previous = {}, savedAtMs = 0, untracked = false, noted = {}, notedElsewhere = {} }) {
   const modes = await (untracked ? untrackedFiles : trackedFiles)(top);
-  for (const folder of folderKeys([...modes.keys()])) modes.set(folder, FOLDER);
+  for (const folder of folderKeys([...modes.keys()])) if (!untracked || !BUILD_OUTPUT.test(folder)) modes.set(folder, FOLDER);
   const sameAsSaved = (rel, id) => Object.hasOwn(previous, rel) && previous[rel][0] === id;
   const sources = {}, movedTo = new Set(), inodes = new Map(), notedMs = new Map();
   let folderMoved = false, reused = 0;
@@ -101,7 +102,7 @@ export async function applySourceTimes({ top, previous = {}, savedAtMs = 0, untr
   await eachSource([...modes.keys()], async (rel) => {
     const st = await fsPromises.lstat(path.join(top, rel), { bigint: true }).catch(() => null);
     const mode = st?.isSymbolicLink() ? LINK : modes.get(rel);
-    if (!sourceKind(st, mode)) return;
+    if (!sourceKind(st, mode) || (mode === OUTPUT && st.nlink === 1n)) return;
     if (mode !== LINK) {
       inodes.set(inodeOf(st), [...inodes.get(inodeOf(st)) ?? [], { rel, mode, st }]);
       return;
@@ -111,12 +112,14 @@ export async function applySourceTimes({ top, previous = {}, savedAtMs = 0, untr
     sources[rel] = [id, 0, stampOf(st), mode];
     if (sameAsSaved(rel, id)) return;
     const { real, folder } = JSON.parse(id);
+    if (real && BUILD_OUTPUT.test(`${real}/`)) return;
     if (folder) folderMoved = true;
     else if (real) movedTo.add(real);
   });
   const mayBeOld = (rel) => folderMoved || movedTo.has(rel);
   await eachSource([...inodes.keys()], async (inode) => {
     const paths = inodes.get(inode);
+    if (paths.every(({ mode }) => mode === OUTPUT)) return;
     for (const entry of paths) entry.id = await sourceId(top, entry.rel, entry.mode, entry.st.size).catch(() => null);
     const known = paths.every(({ rel, id }) => id && !mayBeOld(rel) && sameAsSaved(rel, id) && (notedMs.get(inode) ?? previous[rel][1]) === previous[rel][1]);
     const ms = Math.max(...paths.map(({ rel, id, st }) => (known ? previous[rel][1] : newTime(id ?? '0', Math.max(Number(st.mtimeMs), savedAtMs + 1)))));
@@ -142,9 +145,11 @@ export async function applySourceTimes({ top, previous = {}, savedAtMs = 0, untr
   return { sources, reused };
 }
 
-export async function releaseSourceTimes(top, sources) {
+export async function releaseSourceTimes(top, sources, { untrackedOnly = false } = {}) {
   const now = Date.now();
-  await eachSource(Object.keys(sources), async (rel) => {
+  const tracked = Object.keys(sources).filter((rel) => ![FOLDER, LINK, UNTRACKED, OUTPUT].includes(sources[rel][3]));
+  const kept = untrackedOnly ? new Set([...tracked, ...folderKeys(tracked)]) : new Set();
+  await eachSource(Object.keys(sources).filter((rel) => !kept.has(rel)), async (rel) => {
     const file = path.join(top, rel);
     if (sources[rel][3] !== LINK && sourceKind(await fsPromises.lstat(file).catch(() => null), sources[rel][3])) await setTime(file, now);
   });
@@ -156,7 +161,8 @@ export async function untouchedSources(top, sources) {
     const [id, ms, stamp, mode] = sources[rel];
     const file = path.join(top, rel);
     const st = await fsPromises.lstat(file, { bigint: true }).catch(() => null);
-    if (!sourceKind(st, mode) || stampOf(st) !== stamp) return;
+    if (!sourceKind(st, mode) || (stampOf(st) !== stamp && mode !== LINK)) return;
+    if (mode === LINK && stampOf(st) !== stamp) console.log('X100T link remade', rel, await sourceId(top, rel, mode).catch(() => null) === id ? 'same target' : 'OTHER ' + id + ' ' + await sourceId(top, rel, mode).catch(() => null));
     if (await sourceId(top, rel, mode, st.size).catch(() => null) === id) kept.push([rel, [id, ms]]);
   });
   return Object.fromEntries(kept.sort(([x], [y]) => (x < y ? -1 : 1)));

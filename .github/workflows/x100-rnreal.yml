@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 22
       - run: |
-          x=$(ls -d /Applications/Xcode_27.2*.app | head -1); [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          x=$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | head -1); [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1); echo "X100T xcode $x $(sw_vers -productVersion)"; [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
           deps() { npm ci --no-audit --no-fund >/dev/null 2>&1; (cd ios && pod install >/tmp/pod.log 2>&1) || { tail -20 /tmp/pod.log; exit 1; }; }
           build() {
             s=$(date +%s)
@@ -32,5 +32,5 @@ jobs:
           sysctl -n machdep.cpu.brand_string | sed 's/^/X100T cpu /'
           deps; times apply; build first; times finish; ls ios/build | tr '\n' ' ' | sed 's/^/X100T has /'; echo; du -sm ios/build | sed 's/^/X100T mb /'
           took tar_plain keep cat /tmp/dd.tar; took tar_lz4 keep 'gzip -1' /tmp/dd.tgz; which zstd lz4 | sed 's/^/X100T tool /'; tar --version | sed 's/^/X100T tar /'; ls -l /tmp/dd.tar /tmp/dd.tgz | sed 's/^/X100T size /'
-          rm -rf node_modules ios/build ios/Pods; deps; took untar tar -xkf /tmp/dd.tar -C ios/build; times apply; build again; times finish
+          rm -rf node_modules ios/build ios/Pods; deps; took untar tar -xkf /tmp/dd.tar -C ios/build; times apply; node "$top/tools/dep-why.mjs" compare "$top" second; build again; times finish
           keep cat /tmp/dd2.tar; rm -rf node_modules ios/build ios/Pods; deps; echo '// x' >> node_modules/react-native-svg/apple/RNSVGNode.mm; took untar tar -xkf /tmp/dd2.tar -C ios/build; times apply; build one_dependency_file
