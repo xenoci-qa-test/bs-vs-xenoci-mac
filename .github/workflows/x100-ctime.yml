@@ -1,10 +1,14 @@
 name: x100-ctime
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        default: macos-15
 permissions:
   contents: read
 jobs:
   probe:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.label }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
