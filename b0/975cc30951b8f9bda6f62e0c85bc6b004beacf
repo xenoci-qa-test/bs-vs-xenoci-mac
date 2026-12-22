@@ -1,0 +1,14 @@
+.github/workflows/x100-ctime.yml
+  h_3d9aaf5c10acb3 2-6,11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b0975cc30951b8f9bda6f62e0c85bc6b004beacf",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
