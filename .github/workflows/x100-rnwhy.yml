@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 22
       - run: |
-          x=$(ls -d /Applications/Xcode_27.2*.app | head -1); [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          x=$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | head -1); [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1); echo "X100T xcode $x $(sw_vers -productVersion)"; [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
           deps() { npm ci --no-audit --no-fund >/dev/null 2>&1; (cd ios && pod install >/tmp/pod.log 2>&1) || { tail -20 /tmp/pod.log; exit 1; }; }
           build() {
             s=$(date +%s)
