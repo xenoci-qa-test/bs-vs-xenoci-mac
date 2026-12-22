@@ -1,0 +1,32 @@
+name: x100-pubconn
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  pub:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+      - run: |
+          flutter --version > /dev/null
+          rm -rf ~/.pub-cache .dart_tool
+          (while :; do sudo lsof -nP -iTCP 2>/dev/null | awk -v t="$(date +%H:%M:%S)" '/3128/ && /->/ {n++; c[$1" "$NF]++} END {printf "%s total=%d", t, n; for (k in c) printf " %s=%d", k, c[k]; print ""}'; sleep 0.3; done) > /tmp/conns &
+          S=$!
+          for i in 1 2; do
+            rm -rf ~/.pub-cache .dart_tool; a=$(date +%s)
+            flutter pub get -v > /tmp/pub$i.log 2>&1 && r=ok || r=fail$?
+            echo "X100Q pub$i $r $(( $(date +%s) - a ))s gets=$(grep -c 'HTTP GET' /tmp/pub$i.log) again=$(grep -ciE 'retry|attempt' /tmp/pub$i.log)"
+            grep -iE "reset|closed|refused|timed out|socket|retry|attempt|got tls|unavailable" /tmp/pub$i.log | sed -E 's/https?:[^ ]*//g' | cut -c1-160 | sort | uniq -c | sort -rn | head -8 | sed 's/^/X100Q why /'
+          done
+          kill $S
+          sort -t= -k2 -n /tmp/conns | tail -1 | sed 's/^/X100Q top /'
+          awk 'NR%6==1' /tmp/conns | cut -c1-170 | head -60 | sed 's/^/X100Q /'
