@@ -1,0 +1,37 @@
+name: x100-sim
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  sim:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 45
+    steps:
+      - run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1); [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          cat > /tmp/s.py <<'PY'
+          import json, os, shutil, subprocess, time
+          root = os.path.expanduser('~/Library/Developer/CoreSimulator/Devices')
+          def sim(*a): return subprocess.run(['xcrun', 'simctl', *a], capture_output=True, text=True)
+          def size(u): return subprocess.run(['du', '-sm', f'{root}/{u}/data'], capture_output=True, text=True).stdout.split()[:1]
+          devices = json.loads(sim('list', 'devices', 'available', '-j').stdout)['devices']
+          for rt, ds in devices.items():
+              for d in ds: print('X100I', rt.split('.')[-1], d['name'], size(d['udid']), d.get('lastBootedAt', '-'), flush=True)
+          def boot(label, u):
+              t = time.time(); a = sim('boot', u); b = sim('bootstatus', u, '-b'); print('X100I boot', label, f'{time.time() - t:.1f}s', a.returncode, b.returncode, size(u), 'migration' if 'igrat' in b.stdout else '', a.stderr.strip()[:120], flush=True)
+              t = time.time(); r = sim('openurl', u, 'https://example.com'); print('X100I openurl', label, f'{time.time() - t:.1f}s', r.returncode, flush=True)
+              sim('shutdown', u)
+          def data(u): return f'{root}/{u}/data'
+          for rt, ds in devices.items():
+              if not rt.endswith('iOS-27-2'): continue
+              by = {d['name']: d['udid'] for d in ds}
+              warm = by['iPhone 17']
+              boot('warm-iPhone17', warm); boot('warm-iPhone17-again', warm)
+              boot('cold-iPhone18Pro', by['iPhone 18 Pro'])
+              for name in ('iPhone Air', 'iPhone 17e', 'iPhone 18 Pro Max'):
+                  u = by[name]; t = time.time(); shutil.rmtree(data(u), ignore_errors=True)
+                  r = subprocess.run(['cp', '-cRp', data(warm), data(u)], capture_output=True, text=True)
+                  print('X100I copy', name, f'{time.time() - t:.1f}s', r.returncode, r.stderr[:160], flush=True)
+                  boot('copied-' + name.replace(' ', ''), u)
+          PY
+          python3 /tmp/s.py
