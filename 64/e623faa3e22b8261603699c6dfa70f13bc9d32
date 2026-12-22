@@ -1,0 +1,21 @@
+rn/package-lock.json
+  s_4d891f03c023c6::t_d16154c6deae87 18,10514-10516
+rn/package.json
+  s_4d891f03c023c6::t_f1ff0d79e0e850 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64e623faa3e22b8261603699c6dfa70f13bc9d32",
+  "prompts": {},
+  "sessions": {
+    "s_4d891f03c023c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9e78166-9f2c-4477-aa92-286e38231f20",
+        "model": "unknown"
+      },
+      "human_author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
