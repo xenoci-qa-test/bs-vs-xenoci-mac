@@ -1,0 +1,14 @@
+.github/workflows/x100-um-new1.yml
+  h_3d9aaf5c10acb3 23,34-35,37-39,41,43,45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a909761684cc440aaa5e61a317b51d7357c14eae",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
