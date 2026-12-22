@@ -1,0 +1,28 @@
+.github/workflows/x100-flutter.yml
+  h_e90f0321dd544b 25
+.github/workflows/x100-pods.yml
+  h_e90f0321dd544b 25
+.github/workflows/x100-rn.yml
+  h_e90f0321dd544b 25
+.github/workflows/x100-spm.yml
+  h_e90f0321dd544b 25
+flutter/.bench-run
+  h_e90f0321dd544b 1
+pods/.bench-run
+  h_e90f0321dd544b 1
+rn/.bench-run
+  h_e90f0321dd544b 1
+spm/.bench-run
+  h_e90f0321dd544b 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2e7595583b8736631ed5d8ecaf90f819c3ac394",
+  "prompts": {},
+  "humans": {
+    "h_e90f0321dd544b": {
+      "author": "001005HS <99410048+001005HS@users.noreply.github.com>"
+    }
+  }
+}
