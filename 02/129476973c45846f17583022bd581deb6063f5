@@ -1,0 +1,16 @@
+.github/workflows/x100-dt-rn.yml
+  h_3d9aaf5c10acb3 25
+.github/workflows/x100-nb-spm.yml
+  h_3d9aaf5c10acb3 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02129476973c45846f17583022bd581deb6063f5",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
