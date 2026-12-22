@@ -1,0 +1,14 @@
+tools/checkout-mtime-guard.mjs
+  h_3d9aaf5c10acb3 26-27,29-30,32-41,75,77-84,89-93,95-96,102-107,109-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "74bf1641e23b1a5d6f455f190af9e5043ec247bb",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
