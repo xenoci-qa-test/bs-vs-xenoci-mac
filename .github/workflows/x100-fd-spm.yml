@@ -1,0 +1,47 @@
+name: x100-fd-spm
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    name: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(vars.X100_RUNNERS) }}
+    defaults:
+      run:
+        working-directory: spm
+    steps:
+      - name: nobrowse
+        working-directory: /tmp
+        run: |
+          V=~/.xenoci-disk; g=$(grep -oE '"generation": ?[0-9]+' ~/.xenoci-repo-disk/state.json | grep -oE '[0-9]+' | head -1); echo "X100N generation=$g $(mount | grep -E 'xenocisticky|xenoci-disk')"
+          [ "$g" = 0 ] || exit 0
+          at=$V; [ ! -L "$V" ] || at=$(readlink "$V")
+          part=$(mount | sed -n "s#^\(/dev/[^ ]*\) on $at (.*#\1#p"); [ -n "$part" ]
+          sync; T=$(date +%s); sudo umount "$at" || { echo "X100N forced"; sudo umount -f "$at"; }
+          [ ! -L "$V" ] || rm "$V"; mkdir -p "$V"; sudo mount -t hfs -o nobrowse "$part" "$V"
+          echo "X100N moved in $(( $(date +%s) - T ))s"; echo "X100N now $(mount | grep xenoci-disk) $(ls -A $V | tr '\n' ' ')"; ls ~/Library/Developer/Xcode/DerivedData >/dev/null && echo "X100N derived ok"
+      - uses: actions/checkout@v4
+      - name: xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app | head -1)
+          [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/**/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('spm/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+      - name: deps
+        run: |
+          cp -n IceCubesApp.xcconfig.template IceCubesApp.xcconfig || true
+          xcodebuild -resolvePackageDependencies -project IceCubesApp.xcodeproj -scheme IceCubesApp | tail -3
+      - name: build
+        run: |
+          set -o pipefail
+          xcodebuild build -project IceCubesApp.xcodeproj -scheme IceCubesApp -destination 'generic/platform=iOS Simulator' -configuration Debug CODE_SIGNING_ALLOWED=NO | tail -5
