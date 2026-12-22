@@ -1,0 +1,14 @@
+.github/workflows/x100-rnwhy.yml
+  h_3d9aaf5c10acb3 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5faf21687939ca246a121cfc6e8cae5a850dce7e",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
