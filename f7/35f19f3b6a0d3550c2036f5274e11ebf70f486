@@ -1,0 +1,14 @@
+flutter/lib/main.dart
+  h_3d9aaf5c10acb3 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f735f19f3b6a0d3550c2036f5274e11ebf70f486",
+  "prompts": {},
+  "humans": {
+    "h_3d9aaf5c10acb3": {
+      "author": "hyeonsuju33-ops <hyeonsuju33-ops@users.noreply.github.com>"
+    }
+  }
+}
