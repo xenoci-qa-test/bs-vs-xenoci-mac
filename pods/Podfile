@@ -5,7 +5,7 @@ target 'BenchPods' do
   pod 'SnapKit', '5.7.1'
   pod 'RxSwift', '6.9.0'
   pod 'RxCocoa', '6.9.0'
-  pod 'SDWebImage', '5.21.1'
+  pod 'SDWebImage', '5.21.0'
   pod 'lottie-ios', '4.5.1'
   pod 'SwiftyJSON', '5.0.2'
   pod 'IQKeyboardManagerSwift', '7.1.1'
