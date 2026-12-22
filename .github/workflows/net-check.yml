@@ -1,0 +1,16 @@
+name: net-check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/net-check.sh', '.github/workflows/net-check.yml']
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: clone
+        run: bash tools/net-check.sh
