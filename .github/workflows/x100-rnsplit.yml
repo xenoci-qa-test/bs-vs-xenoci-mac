@@ -1,0 +1,40 @@
+name: x100-rnsplit
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        default: xenobox-macos-latest
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: ${{ inputs.label }}
+    timeout-minutes: 80
+    defaults:
+      run:
+        working-directory: rn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          x=$(ls -d /Applications/Xcode_27.2*.app 2>/dev/null | head -1); [ -n "$x" ] || x=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1); echo "X100T xcode $x $(sw_vers -productVersion)"; [ "$(xcode-select -p)" = "$x/Contents/Developer" ] || sudo xcode-select -s "$x"
+          export DD=/tmp/dd
+          deps() { npm ci --no-audit --no-fund >/dev/null 2>&1; (cd ios && pod install >/tmp/pod.log 2>&1) || { tail -20 /tmp/pod.log; exit 1; }; }
+          build() {
+            s=$(date +%s)
+            xcodebuild build -workspace ios/BenchRN.xcworkspace -scheme BenchRN -destination 'generic/platform=iOS Simulator' -configuration Release -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO > /tmp/b.log 2>&1 || { tail -40 /tmp/b.log; exit 1; }
+            echo "X100T build $1 $(( $(date +%s) - s ))s compile=$(grep -cE '^(CompileC|SwiftCompile|SwiftEmitModule|ScanDependencies) ' /tmp/b.log) cc=$(grep -c '^CompileC ' /tmp/b.log) scripts=$(grep -c '^PhaseScriptExecution' /tmp/b.log) links=$(grep -cE '^(Ld|Libtool) ' /tmp/b.log)"
+          }
+          top=$(git rev-parse --show-toplevel); times() { node "$top/tools/dep-times.mjs" "$1" "$top"; }
+          took() { l=$1; shift; s=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000'); "$@"; echo "X100T $l $(( $(perl -MTime::HiRes=time -e 'printf "%d", time*1000') - s ))ms"; }
+          keep() { (cd ios/build && tar -cf - $(ls -d Build ModuleCache.noindex SDKStatCaches.noindex CompilationCache.noindex info.plist 2>/dev/null) | eval "$1" > "$2"); }
+          sysctl -n machdep.cpu.brand_string | sed 's/^/X100T cpu /'
+          reinstall() { rm -rf node_modules ios/build ios/Pods; deps; }
+          round() { tar "$@" -C /tmp -cf /tmp/r.tar dd; rm -rf /tmp/dd; tar -C /tmp -xf /tmp/r.tar; rm /tmp/r.tar; }
+          deps; times apply; build first; cp /tmp/local.json /tmp/first.json
+          times finish; build unchanged; reinstall; times apply; build reinstalled_links_only; cp /tmp/local.json /tmp/l2.json
+          KEEP_REMADE=1 times finish; reinstall; times apply; build reinstalled_remade_too; KEEP_REMADE=1 times finish
+          round --format=pax; build tar_pax; round; build tar_default
+          reinstall; times apply; echo '// x' >> node_modules/react-native-svg/apple/RNSVGNode.mm; build one_file

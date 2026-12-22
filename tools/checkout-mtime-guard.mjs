@@ -155,16 +155,18 @@ export async function releaseSourceTimes(top, sources, { untrackedOnly = false }
   });
 }
 
+let remade = 0;
 export async function untouchedSources(top, sources) {
   const kept = [];
   await eachSource(Object.keys(sources), async (rel) => {
     const [id, ms, stamp, mode] = sources[rel];
     const file = path.join(top, rel);
     const st = await fsPromises.lstat(file, { bigint: true }).catch(() => null);
-    if (!sourceKind(st, mode) || (stampOf(st) !== stamp && mode !== LINK)) return;
-    if (mode === LINK && stampOf(st) !== stamp) console.log('X100T link remade', rel, await sourceId(top, rel, mode).catch(() => null) === id ? 'same target' : 'OTHER ' + id + ' ' + await sourceId(top, rel, mode).catch(() => null));
+    if (!sourceKind(st, mode)) return;
+    if (stampOf(st) !== stamp && mode !== LINK) { if (mode === FOLDER || !process.env.KEEP_REMADE) return; if (await sourceId(top, rel, mode, st.size).catch(() => null) === id) { kept.push([rel, [id, Number(st.mtimeNs) / 1e6]]); remade++; } return; }
     if (await sourceId(top, rel, mode, st.size).catch(() => null) === id) kept.push([rel, [id, ms]]);
   });
+  console.log('X100T remade files kept', remade);
   return Object.fromEntries(kept.sort(([x], [y]) => (x < y ? -1 : 1)));
 }
 
