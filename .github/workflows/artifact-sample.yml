@@ -1,0 +1,26 @@
+name: artifact-sample
+on:
+  workflow_dispatch:
+permissions:
+  actions: read
+jobs:
+  sample:
+    name: artifact sample ${{ matrix.copy }}
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        copy: [1, 2, 3, 4, 5, 6]
+    steps:
+      - env:
+          T: ${{ github.token }}
+        run: |
+          get() {
+            u=$(curl -sS -m 20 -o /dev/null -w '%{redirect_url}' -H "authorization: Bearer $T" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/18313759744/zip")
+            h=${u#https://}; h=${h%%/*}
+            for i in $(seq 0 $(($1 - 1))); do s=$((i * 200000000)); curl -sS -m 15 -o /dev/null -r "$s-$((s + 199999999))" -w '%{size_download} %{time_total}\n' "$u" 2>/dev/null & done | awk -v n="$1" -v h="$h" '{b+=$1; if($2>t)t=$2} END{printf "SAMPLE %s conns=%d bytes=%d seconds=%.1f MBps=%.2f\n",h,n,b,t,b/t/1e6}'
+          }
+          get 1; get 4; get 1
+          curl -sS -m 10 -o /dev/null -w 'SAMPLE cloudflare conns=1 bytes=%{size_download} seconds=%{time_total} Bps=%{speed_download}\n' 'https://speed.cloudflare.com/__down?bytes=99000000' 2>/dev/null || true
