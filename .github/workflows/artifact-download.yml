@@ -34,7 +34,7 @@ jobs:
     if: inputs.source != ''
     name: artifact download
     runs-on: xenobox-macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
