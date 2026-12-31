@@ -1,0 +1,45 @@
+name: artifact-download
+run-name: artifact download ${{ inputs.source || 'files' }}
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: the run that holds the artifacts, empty to make them
+        type: string
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  make:
+    if: inputs.source == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - { name: download-100mb, bytes: 100000000 }
+          - { name: download-1gb, bytes: 1000000000 }
+    steps:
+      - run: head -c "$BYTES" /dev/urandom > blob
+        env:
+          BYTES: ${{ matrix.bytes }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.name }}
+          path: blob
+          compression-level: 0
+          retention-days: 3
+  download:
+    if: inputs.source != ''
+    name: artifact download
+    runs-on: xenobox-macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./artifact-download
+        with:
+          source: ${{ inputs.source }}
+          token: ${{ github.token }}
