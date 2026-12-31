@@ -7,11 +7,10 @@ import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 
-export const SIZES = Object.freeze({ 'download-100mb': 100_000_000, 'download-1gb': 1_000_000_000 });
-export const TIMES = 10;
-const PARALLEL_TIMES = 3;
+export const NAMES = Object.freeze(['download-100mb', 'download-1gb']);
 export const PARTS = 4;
-const ONE_DOWNLOAD_SECONDS = 1200;
+const ROUND = [['download-100mb', 1], ['download-1gb', 1], ['download-100mb', 1], ['download-1gb', 1], ['download-1gb', PARTS]];
+const ONE_DOWNLOAD_SECONDS = 3600;
 const run = promisify(execFile);
 
 export function rangesOf(bytes, parts) {
@@ -63,14 +62,11 @@ async function main(env) {
   const { artifacts } = JSON.parse(await curl('-H', `authorization: Bearer ${token}`, `${api}/actions/runs/${source}/artifacts`));
   const folder = await mkdtemp(join(tmpdir(), 'artifact-download-'));
   try {
-    for (const name of Object.keys(SIZES)) {
+    for (const [name, parts] of ROUND) {
       const artifact = artifacts.find((one) => one.name === name);
       if (!artifact) throw new Error(`run ${source} has no artifact ${name}`);
-      const plan = [...Array(TIMES).fill(1), ...Array(PARALLEL_TIMES).fill(PARTS)];
-      for (const parts of plan) {
-        const got = await download({ api, token, artifact }, { folder, parts });
-        console.log(`ARTIFACT_DOWNLOAD ${JSON.stringify({ name, size: artifact.size_in_bytes, proxied: Boolean(env.HTTPS_PROXY || env.https_proxy), ...got })}`);
-      }
+      const got = await download({ api, token, artifact }, { folder, parts });
+      console.log(`ARTIFACT_DOWNLOAD ${JSON.stringify({ name, size: artifact.size_in_bytes, proxied: Boolean(env.HTTPS_PROXY || env.https_proxy), ...got })}`);
     }
   } finally {
     await rm(folder, { recursive: true });
