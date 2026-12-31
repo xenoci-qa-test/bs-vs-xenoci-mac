@@ -1,0 +1,12 @@
+name: artifact-download
+description: Downloads the same GitHub artifacts again and again from a virtual Mac and reports the speed by storage host
+inputs:
+  source:
+    description: the run that holds the artifacts
+    required: true
+  token:
+    description: reads the artifacts of this repository
+    required: true
+runs:
+  using: node24
+  main: probe.mjs
